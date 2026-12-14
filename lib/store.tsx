@@ -34,7 +34,9 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   // Start empty so we never flash the offline seed catalog over live Firestore data.
   const [products, setProducts] = useState<Product[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
-  const [ready, setReady] = useState(false);
+  const [settingsReady, setSettingsReady] = useState(false);
+  const [productsReady, setProductsReady] = useState(false);
+  const ready = settingsReady && productsReady;
 
   useEffect(() => {
     applySiteThemePreference("light");
@@ -45,10 +47,13 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     const unsubSettings = subscribeStoreSettings((next) => {
       setSettings(next);
-      setReady(true);
+      setSettingsReady(true);
     });
     const unsubProducts = subscribeProducts(
-      (next) => setProducts(next.filter((p) => p.status === "active")),
+      (next) => {
+        setProducts(next.filter((p) => p.status === "active"));
+        setProductsReady(true);
+      },
       { activeOnly: true },
     );
     const unsubCategories = subscribeCategories(setCategories);

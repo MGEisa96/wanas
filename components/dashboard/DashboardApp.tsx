@@ -33,7 +33,7 @@ import {
   updateOrderStatus,
 } from "@/lib/commerce-store";
 import { defaultStoreSettings } from "@/lib/seed";
-import { emptyCopy, pickCopy } from "@/lib/copy";
+import { emptyCopy } from "@/lib/copy";
 import { getFirebaseAuth } from "@/lib/firebase";
 import { isOwnerEmail } from "@/lib/owner";
 import {
@@ -54,7 +54,7 @@ import {
   WhatsAppIcon,
 } from "@/components/Icons";
 import { formatEgyptPhoneDisplay } from "@/lib/phone";
-import { AddButton, Area, BiField, Card, Field, Group, Toggle } from "./fields";
+import { AddButton, BiField, Card, Field, Group, Toggle } from "./fields";
 
 const ORDER_STATUS_TONE: Record<OrderStatus, string> = {
   new: "bg-warning/15 text-warning ring-warning/25",
@@ -1308,7 +1308,11 @@ function ProductEditor({
   onDelete: (id: string) => Promise<void>;
 }) {
   const [draft, setDraft] = useState(product);
-  useEffect(() => setDraft(product), [product]);
+  const [syncedProduct, setSyncedProduct] = useState(product);
+  if (product !== syncedProduct) {
+    setSyncedProduct(product);
+    setDraft(product);
+  }
 
   return (
     <div className="space-y-4">
@@ -1519,7 +1523,11 @@ function CategoryEditor({
   onDelete: (id: string) => Promise<void>;
 }) {
   const [draft, setDraft] = useState(category);
-  useEffect(() => setDraft(category), [category]);
+  const [syncedCategory, setSyncedCategory] = useState(category);
+  if (category !== syncedCategory) {
+    setSyncedCategory(category);
+    setDraft(category);
+  }
   return (
     <Card
       title={draft.name.ar}

@@ -2,12 +2,12 @@
 
 import {
   createContext,
+  useCallback,
   useContext,
-  useEffect,
   useLayoutEffect,
   useMemo,
-  useRef,
   useState,
+  useSyncExternalStore,
   type ReactNode,
 } from "react";
 import {
@@ -31,33 +31,78 @@ type UiContextValue = {
 };
 
 const UiContext = createContext<UiContextValue | null>(null);
+const THEME_EVENT = "wanas-theme";
+const subscribeHydrated = () => () => undefined;
+
+function readStoredTheme(): Theme | null {
+  try {
+    const saved = localStorage.getItem(THEME_STORAGE_KEY);
+    if (saved === "light" || saved === "dark") return saved;
+  } catch {
+    /* ignore */
+  }
+  return null;
+}
+
+function subscribeStoredTheme(onStoreChange: () => void) {
+  const onStorage = (event: StorageEvent) => {
+    if (event.key === THEME_STORAGE_KEY || event.key === null) onStoreChange();
+  };
+  window.addEventListener("storage", onStorage);
+  window.addEventListener(THEME_EVENT, onStoreChange);
+  return () => {
+    window.removeEventListener("storage", onStorage);
+    window.removeEventListener(THEME_EVENT, onStoreChange);
+  };
+}
+
+function subscribeSystemTheme(onStoreChange: () => void) {
+  const media = window.matchMedia("(prefers-color-scheme: dark)");
+  media.addEventListener("change", onStoreChange);
+  return () => media.removeEventListener("change", onStoreChange);
+}
+
+function getSystemTheme(): Theme {
+  return window.matchMedia("(prefers-color-scheme: dark)").matches
+    ? "dark"
+    : "light";
+}
+
+function writeStoredTheme(theme: Theme | null) {
+  try {
+    if (theme) localStorage.setItem(THEME_STORAGE_KEY, theme);
+    else localStorage.removeItem(THEME_STORAGE_KEY);
+  } catch {
+    /* ignore */
+  }
+  window.dispatchEvent(new Event(THEME_EVENT));
+}
 
 export function UiProvider({ children }: { children: ReactNode }) {
   const [lang, setLang] = useState<Lang>("ar");
-  const [theme, setTheme] = useState<Theme>("light");
   const [sitePref, setSitePref] = useState<ThemePreference>("light");
-  const overrideRef = useRef(false);
+  const [ephemeralTheme, setEphemeralTheme] = useState<Theme | null>(null);
+  const hydrated = useSyncExternalStore(
+    subscribeHydrated,
+    () => true,
+    () => false,
+  );
+  const storedTheme = useSyncExternalStore<Theme | null>(
+    subscribeStoredTheme,
+    readStoredTheme,
+    () => null,
+  );
+  const systemTheme = useSyncExternalStore<Theme>(
+    subscribeSystemTheme,
+    getSystemTheme,
+    () => "light",
+  );
 
-  useLayoutEffect(() => {
-    const saved = localStorage.getItem(THEME_STORAGE_KEY);
-    if (saved === "light" || saved === "dark") {
-      overrideRef.current = true;
-      setTheme(saved);
-    }
-  }, []);
-
-  useEffect(() => {
-    if (overrideRef.current) return;
-    setTheme(themeFromPreference(sitePref));
-  }, [sitePref]);
-
-  useEffect(() => {
-    if (overrideRef.current || sitePref !== "system") return;
-    const media = window.matchMedia("(prefers-color-scheme: dark)");
-    const onChange = () => setTheme(media.matches ? "dark" : "light");
-    media.addEventListener("change", onChange);
-    return () => media.removeEventListener("change", onChange);
-  }, [sitePref]);
+  let theme: Theme = "light";
+  if (ephemeralTheme) theme = ephemeralTheme;
+  else if (storedTheme === "light" || storedTheme === "dark") theme = storedTheme;
+  else if (hydrated && sitePref === "system") theme = systemTheme;
+  else if (hydrated) theme = themeFromPreference(sitePref);
 
   useLayoutEffect(() => {
     const root = document.documentElement;
@@ -67,6 +112,20 @@ export function UiProvider({ children }: { children: ReactNode }) {
     root.classList.toggle("light", theme === "light");
   }, [lang, theme]);
 
+  const toggleTheme = useCallback(
+    (options?: { persist?: boolean }) => {
+      const persist = options?.persist !== false;
+      const next = theme === "dark" ? "light" : "dark";
+      if (persist) {
+        setEphemeralTheme(null);
+        writeStoredTheme(next);
+        return;
+      }
+      setEphemeralTheme(next);
+    },
+    [theme],
+  );
+
   const value = useMemo<UiContextValue>(
     () => ({
       lang,
@@ -74,18 +133,10 @@ export function UiProvider({ children }: { children: ReactNode }) {
       dir: lang === "ar" ? "rtl" : "ltr",
       setLang,
       toggleLang: () => setLang((current) => (current === "ar" ? "en" : "ar")),
-      toggleTheme: (options) => {
-        const persist = options?.persist !== false;
-        if (persist) overrideRef.current = true;
-        setTheme((current) => {
-          const next = current === "dark" ? "light" : "dark";
-          if (persist) localStorage.setItem(THEME_STORAGE_KEY, next);
-          return next;
-        });
-      },
+      toggleTheme,
       applySiteThemePreference: setSitePref,
     }),
-    [lang, theme],
+    [lang, theme, toggleTheme],
   );
 
   return <UiContext.Provider value={value}>{children}</UiContext.Provider>;
@@ -98,8 +149,8 @@ export function useUi() {
 }
 
 export function pick<T extends { ar: string; en: string }>(
-  item: T,
+  copy: T,
   lang: Lang,
 ) {
-  return item[lang];
+  return lang === "ar" ? copy.ar : copy.en;
 }

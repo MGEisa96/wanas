@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { EgyptPhoneField } from "@/components/shop/EgyptPhoneField";
+import { PageSkeleton } from "@/components/shop/PageSkeleton";
 import { StoreShell } from "@/components/shop/StoreShell";
 import {
   formatEgp,
@@ -22,8 +23,8 @@ import { useUi } from "@/lib/ui";
 export default function CheckoutPage() {
   const router = useRouter();
   const { lang } = useUi();
-  const { lines, clear } = useCart();
-  const { products, settings } = useStore();
+  const { lines, clear, ready: cartReady } = useCart();
+  const { products, settings, ready: storeReady } = useStore();
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
   const [city, setCity] = useState("");
@@ -175,6 +176,16 @@ export default function CheckoutPage() {
     } finally {
       setSubmitting(false);
     }
+  }
+
+  if (!cartReady || !storeReady) {
+    return (
+      <StoreShell>
+        <PageSkeleton
+          label={lang === "ar" ? "جاري التحميل" : "Loading"}
+        />
+      </StoreShell>
+    );
   }
 
   if (rows.length === 0) {

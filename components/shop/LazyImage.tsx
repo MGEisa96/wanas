@@ -1,7 +1,7 @@
 "use client";
 
 import Image from "next/image";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 
 const FALLBACK = "/assets/logo.jpeg";
 
@@ -51,15 +51,38 @@ export function LazyImage({
   priority = false,
   zoomOnHover = false,
 }: Props) {
-  const [current, setCurrent] = useState(() => resolveSrc(src));
+  const resolved = resolveSrc(src);
+  return (
+    <LazyImageInner
+      key={resolved}
+      src={resolved}
+      alt={alt}
+      className={className}
+      sizes={sizes}
+      priority={priority}
+      zoomOnHover={zoomOnHover}
+    />
+  );
+}
+
+function LazyImageInner({
+  src,
+  alt,
+  className,
+  sizes,
+  priority,
+  zoomOnHover,
+}: {
+  src: string;
+  alt: string;
+  className: string;
+  sizes: string;
+  priority: boolean;
+  zoomOnHover: boolean;
+}) {
+  const [current, setCurrent] = useState(src);
   const [loaded, setLoaded] = useState(false);
   const [broken, setBroken] = useState(false);
-
-  useEffect(() => {
-    setCurrent(resolveSrc(src));
-    setLoaded(false);
-    setBroken(false);
-  }, [src]);
 
   return (
     <>

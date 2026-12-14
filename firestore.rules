@@ -83,10 +83,8 @@ service cloud.firestore {
     }
 
     match /orders/{id} {
-      allow read: if canEditDashboard()
-        || (request.auth == null && false);
-      allow get: if true;
-      allow list: if canEditDashboard();
+      // Thank-you page uses sessionStorage only — no public get.
+      allow get, list: if canEditDashboard();
       allow create: if validOrderCreate();
       allow update: if canEditDashboard();
       allow delete: if isOwner();

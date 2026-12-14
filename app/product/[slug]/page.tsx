@@ -4,6 +4,7 @@ import Link from "next/link";
 import { use, useMemo, useRef, useState } from "react";
 import { WhatsAppIcon } from "@/components/Icons";
 import { LazyImage } from "@/components/shop/LazyImage";
+import { PageSkeleton } from "@/components/shop/PageSkeleton";
 import { StoreShell } from "@/components/shop/StoreShell";
 import { formatEgp, productImage, waLink } from "@/lib/commerce";
 import { pickCopy } from "@/lib/copy";
@@ -18,7 +19,7 @@ export default function ProductPage({
 }) {
   const { slug } = use(params);
   const { lang } = useUi();
-  const { products, settings } = useStore();
+  const { products, settings, ready } = useStore();
   const { add } = useCart();
   const product = useMemo(
     () => products.find((p) => p.slug === slug || p.id === slug) || null,
@@ -27,6 +28,16 @@ export default function ProductPage({
   const [qty, setQty] = useState(1);
   const [activeImage, setActiveImage] = useState(0);
   const touchX = useRef<number | null>(null);
+
+  if (!ready) {
+    return (
+      <StoreShell>
+        <PageSkeleton
+          label={lang === "ar" ? "جاري التحميل" : "Loading"}
+        />
+      </StoreShell>
+    );
+  }
 
   if (!product) {
     return (

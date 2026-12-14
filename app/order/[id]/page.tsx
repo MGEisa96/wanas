@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { use, useEffect, useState } from "react";
+import { use, useMemo, useSyncExternalStore } from "react";
+import { PageSkeleton } from "@/components/shop/PageSkeleton";
 import { StoreShell } from "@/components/shop/StoreShell";
 import {
   formatEgp,
@@ -11,9 +12,20 @@ import {
   type Order,
 } from "@/lib/commerce";
 import { pickCopy } from "@/lib/copy";
-import { loadOrder } from "@/lib/commerce-store";
 import { useStore } from "@/lib/store";
 import { useUi } from "@/lib/ui";
+
+const subscribeHydrated = () => () => undefined;
+
+function readCachedOrder(id: string): Order | null {
+  try {
+    const cached = sessionStorage.getItem(`wanas-order-${id}`);
+    if (!cached) return null;
+    return JSON.parse(cached) as Order;
+  } catch {
+    return null;
+  }
+}
 
 export default function OrderThanksPage({
   params,
@@ -23,39 +35,22 @@ export default function OrderThanksPage({
   const { id } = use(params);
   const { lang } = useUi();
   const { settings } = useStore();
-  const [order, setOrder] = useState<Order | null>(null);
-  const [missing, setMissing] = useState(false);
+  const hydrated = useSyncExternalStore(
+    subscribeHydrated,
+    () => true,
+    () => false,
+  );
+  const order = useMemo(
+    () => (hydrated ? readCachedOrder(id) : null),
+    [hydrated, id],
+  );
 
-  useEffect(() => {
-    const cached = sessionStorage.getItem(`wanas-order-${id}`);
-    if (cached) {
-      try {
-        setOrder(JSON.parse(cached) as Order);
-        return;
-      } catch {
-        /* fall through */
-      }
-    }
-    void loadOrder(id).then((row) => {
-      if (row) setOrder(row);
-      else setMissing(true);
-    });
-  }, [id]);
-
-  if (missing) {
+  if (!hydrated) {
     return (
       <StoreShell>
-        <div className="mx-auto max-w-3xl px-4 py-20 text-center sm:py-24">
-          <h1 className="text-3xl font-extrabold">
-            {lang === "ar" ? "الطلب غير موجود" : "Order not found"}
-          </h1>
-          <Link
-            href="/shop"
-            className="mt-6 inline-flex min-h-12 items-center font-bold text-primary"
-          >
-            {lang === "ar" ? "العودة للمتجر" : "Back to shop"}
-          </Link>
-        </div>
+        <PageSkeleton
+          label={lang === "ar" ? "جاري التحميل" : "Loading"}
+        />
       </StoreShell>
     );
   }
@@ -63,10 +58,21 @@ export default function OrderThanksPage({
   if (!order) {
     return (
       <StoreShell>
-        <div className="mx-auto max-w-3xl animate-pulse px-4 py-20 text-center sm:py-24">
-          <div className="mx-auto h-4 w-32 rounded bg-chip" />
-          <div className="mx-auto mt-4 h-10 w-48 rounded-xl bg-chip" />
-          <div className="mx-auto mt-8 h-48 max-w-md rounded-3xl bg-chip" />
+        <div className="mx-auto max-w-3xl px-4 py-20 text-center sm:py-24">
+          <h1 className="text-3xl font-extrabold">
+            {lang === "ar" ? "الطلب غير موجود" : "Order not found"}
+          </h1>
+          <p className="mt-3 text-sm text-muted">
+            {lang === "ar"
+              ? "تفاصيل الطلب متاحة بعد الإتمام مباشرة من نفس الجهاز."
+              : "Order details are available right after checkout on this device."}
+          </p>
+          <Link
+            href="/shop"
+            className="mt-6 inline-flex min-h-12 items-center font-bold text-primary"
+          >
+            {lang === "ar" ? "العودة للمتجر" : "Back to shop"}
+          </Link>
         </div>
       </StoreShell>
     );

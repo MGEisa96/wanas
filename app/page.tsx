@@ -3,6 +3,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { ProductCard } from "@/components/shop/ProductCard";
+import { ProductGridSkeleton } from "@/components/shop/PageSkeleton";
 import { StoreShell } from "@/components/shop/StoreShell";
 import { pickCopy } from "@/lib/copy";
 import { useStore } from "@/lib/store";
@@ -10,7 +11,7 @@ import { useUi } from "@/lib/ui";
 
 export default function HomePage() {
   const { lang } = useUi();
-  const { settings, products, categories } = useStore();
+  const { settings, products, categories, ready } = useStore();
   const featuredIds = new Set(settings.featuredProductIds);
   const featured = products.filter(
     (p) => featuredIds.has(p.id) || p.featured,
@@ -102,20 +103,26 @@ export default function HomePage() {
               </h2>
             </div>
           </div>
-          <div className="mt-8 grid grid-cols-2 gap-3 sm:mt-10 sm:gap-5 md:grid-cols-3 lg:grid-cols-4">
-            {(featured.length ? featured : products.slice(0, 4)).map(
-              (product) => (
-                <ProductCard key={product.id} product={product} />
-              ),
-            )}
-          </div>
-          {!featured.length && !products.length ? (
-            <p className="mt-10 text-center text-sm text-muted">
-              {lang === "ar"
-                ? "هنضيف المنتجات قريبًا."
-                : "Products coming soon."}
-            </p>
-          ) : null}
+          {!ready ? (
+            <ProductGridSkeleton />
+          ) : (
+            <>
+              <div className="mt-8 grid grid-cols-2 gap-3 sm:mt-10 sm:gap-5 md:grid-cols-3 lg:grid-cols-4">
+                {(featured.length ? featured : products.slice(0, 4)).map(
+                  (product) => (
+                    <ProductCard key={product.id} product={product} />
+                  ),
+                )}
+              </div>
+              {!featured.length && !products.length ? (
+                <p className="mt-10 text-center text-sm text-muted">
+                  {lang === "ar"
+                    ? "هنضيف المنتجات قريبًا."
+                    : "Products coming soon."}
+                </p>
+              ) : null}
+            </>
+          )}
           <div className="mt-8 flex justify-center sm:mt-10">
             <Link
               href="/shop"

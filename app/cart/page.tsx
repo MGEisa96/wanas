@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { LazyImage } from "@/components/shop/LazyImage";
+import { PageSkeleton } from "@/components/shop/PageSkeleton";
 import { StoreShell } from "@/components/shop/StoreShell";
 import { formatEgp, productImage } from "@/lib/commerce";
 import { pickCopy } from "@/lib/copy";
@@ -11,8 +12,8 @@ import { useUi } from "@/lib/ui";
 
 export default function CartPage() {
   const { lang } = useUi();
-  const { lines, setQty, remove, clear } = useCart();
-  const { products } = useStore();
+  const { lines, setQty, remove, clear, ready: cartReady } = useCart();
+  const { products, ready: storeReady } = useStore();
 
   const rows = lines
     .map((line) => {
@@ -30,6 +31,7 @@ export default function CartPage() {
     0,
   );
   const itemCount = rows.reduce((sum, row) => sum + row.line.qty, 0);
+  const loading = !cartReady || !storeReady;
 
   return (
     <StoreShell>
@@ -39,14 +41,14 @@ export default function CartPage() {
             <h1 className="text-3xl font-extrabold sm:text-4xl">
               {lang === "ar" ? "سلة التسوق" : "Your cart"}
             </h1>
-            {rows.length > 0 ? (
+            {!loading && rows.length > 0 ? (
               <p className="mt-2 text-sm text-muted">
                 {itemCount}{" "}
                 {lang === "ar" ? "قطعة" : itemCount === 1 ? "item" : "items"}
               </p>
             ) : null}
           </div>
-          {rows.length > 0 ? (
+          {!loading && rows.length > 0 ? (
             <button
               type="button"
               onClick={() => clear()}
@@ -57,7 +59,11 @@ export default function CartPage() {
           ) : null}
         </div>
 
-        {rows.length === 0 ? (
+        {loading ? (
+          <PageSkeleton
+            label={lang === "ar" ? "جاري التحميل" : "Loading"}
+          />
+        ) : rows.length === 0 ? (
           <div className="mt-14 rounded-3xl border border-dashed border-line bg-card/50 px-6 py-16 text-center">
             <p className="text-lg font-bold">
               {lang === "ar" ? "السلة فاضية" : "Your cart is empty"}
