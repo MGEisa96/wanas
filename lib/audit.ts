@@ -1,23 +1,6 @@
-import {
-  addDoc,
-  collection,
-  deleteDoc,
-  doc,
-  getDoc,
-  getDocs,
-  limit,
-  onSnapshot,
-  orderBy,
-  query,
-  serverTimestamp,
-  setDoc,
-  Timestamp,
-  where,
-} from "firebase/firestore";
-import { getFirebaseAuth, getFirebaseDb } from "./firebase";
+import { getSupabaseBrowser } from "./supabase/client";
 
-export const AUDIT_COLLECTION = "auditLogs";
-export const AUDIT_SETTINGS_PATH = ["config", "auditSettings"] as const;
+export const AUDIT_COLLECTION = "audit_logs";
 export const DEFAULT_AUDIT_RETENTION_DAYS = 7;
 export const MIN_AUDIT_RETENTION_DAYS = 1;
 export const MAX_AUDIT_RETENTION_DAYS = 365;
@@ -60,18 +43,12 @@ export function clampAuditRetentionDays(value: number) {
   );
 }
 
-function auditSettingsRef() {
-  const [col, id] = AUDIT_SETTINGS_PATH;
-  return doc(getFirebaseDb(), col, id);
-}
-
 export async function saveAuditRetentionDays(days: number) {
   const retentionDays = clampAuditRetentionDays(days);
-  await setDoc(
-    auditSettingsRef(),
-    { retentionDays },
-    { merge: true },
-  );
+  const { error } = await getSupabaseBrowser()
+    .from("audit_settings")
+    .upsert({ id: "default", retention_days: retentionDays });
+  if (error) throw error;
   return retentionDays;
 }
 
@@ -79,14 +56,37 @@ export function subscribeAuditRetentionDays(
   onData: (days: number) => void,
   onError?: (error: Error) => void,
 ) {
-  return onSnapshot(
-    auditSettingsRef(),
-    (snap) => {
-      const days = Number(snap.data()?.retentionDays);
-      onData(clampAuditRetentionDays(days || DEFAULT_AUDIT_RETENTION_DAYS));
-    },
-    (error) => onError?.(error),
-  );
+  const supabase = getSupabaseBrowser();
+  const reload = () => {
+    void supabase
+      .from("audit_settings")
+      .select("retention_days")
+      .eq("id", "default")
+      .maybeSingle()
+      .then(({ data, error }) => {
+        if (error) {
+          onError?.(new Error(error.message));
+          return;
+        }
+        onData(
+          clampAuditRetentionDays(
+            Number(data?.retention_days) || DEFAULT_AUDIT_RETENTION_DAYS,
+          ),
+        );
+      });
+  };
+  reload();
+  const channel = supabase
+    .channel("audit-settings")
+    .on(
+      "postgres_changes",
+      { event: "*", schema: "public", table: "audit_settings" },
+      () => reload(),
+    )
+    .subscribe();
+  return () => {
+    void supabase.removeChannel(channel);
+  };
 }
 
 export async function writeAuditLog(input: {
@@ -94,64 +94,80 @@ export async function writeAuditLog(input: {
   summary: string;
   details?: string[];
 }) {
-  const user = getFirebaseAuth().currentUser;
+  const supabase = getSupabaseBrowser();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
   if (!user) return;
-  const retention = await getDoc(auditSettingsRef());
-  const days = clampAuditRetentionDays(
-    Number(retention.data()?.retentionDays) || DEFAULT_AUDIT_RETENTION_DAYS,
-  );
-  const expiresAt = Timestamp.fromMillis(Date.now() + days * 24 * 60 * 60 * 1000);
-  await addDoc(collection(getFirebaseDb(), AUDIT_COLLECTION), {
-    actorUid: user.uid,
-    actorEmail: user.email || "",
+  const { error } = await supabase.from("audit_logs").insert({
+    actor_uid: user.id,
+    actor_email: user.email || "",
     action: input.action,
     summary: input.summary,
     details: input.details || [],
-    createdAt: serverTimestamp(),
-    expiresAt,
   });
+  if (error) console.warn("[wanas] audit log failed", error);
 }
 
 export function subscribeAuditLogs(
   onData: (rows: AuditLog[]) => void,
   onError?: (error: Error) => void,
 ) {
-  const q = query(
-    collection(getFirebaseDb(), AUDIT_COLLECTION),
-    orderBy("createdAt", "desc"),
-    limit(100),
-  );
-  return onSnapshot(
-    q,
-    (snap) => {
-      onData(
-        snap.docs.map((item) => {
-          const data = item.data();
-          const createdAt = data.createdAt as Timestamp | undefined;
-          return {
-            id: item.id,
-            actorUid: String(data.actorUid || ""),
-            actorEmail: String(data.actorEmail || ""),
-            action: parseAuditAction(data.action),
-            summary: String(data.summary || ""),
-            details: Array.isArray(data.details)
-              ? data.details.map(String)
+  const supabase = getSupabaseBrowser();
+  const reload = () => {
+    void supabase
+      .from("audit_logs")
+      .select("*")
+      .order("created_at", { ascending: false })
+      .limit(100)
+      .then(({ data, error }) => {
+        if (error) {
+          onError?.(new Error(error.message));
+          return;
+        }
+        onData(
+          (data || []).map((item) => ({
+            id: String(item.id),
+            actorUid: String(item.actor_uid || ""),
+            actorEmail: String(item.actor_email || ""),
+            action: parseAuditAction(item.action),
+            summary: String(item.summary || ""),
+            details: Array.isArray(item.details)
+              ? item.details.map(String)
               : [],
-            createdAt: createdAt?.toDate?.() ?? null,
-          };
-        }),
-      );
-    },
-    (error) => onError?.(error),
-  );
+            createdAt: item.created_at
+              ? new Date(String(item.created_at))
+              : null,
+          })),
+        );
+      });
+  };
+  reload();
+  const channel = supabase
+    .channel("audit-logs")
+    .on(
+      "postgres_changes",
+      { event: "*", schema: "public", table: "audit_logs" },
+      () => reload(),
+    )
+    .subscribe();
+  return () => {
+    void supabase.removeChannel(channel);
+  };
 }
 
 export async function purgeExpiredAuditLogs() {
-  const q = query(
-    collection(getFirebaseDb(), AUDIT_COLLECTION),
-    where("expiresAt", "<", Timestamp.now()),
-    limit(50),
+  const { data } = await getSupabaseBrowser()
+    .from("audit_settings")
+    .select("retention_days")
+    .eq("id", "default")
+    .maybeSingle();
+  const days = clampAuditRetentionDays(
+    Number(data?.retention_days) || DEFAULT_AUDIT_RETENTION_DAYS,
   );
-  const snap = await getDocs(q);
-  await Promise.all(snap.docs.map((item) => deleteDoc(item.ref)));
+  const cutoff = new Date(Date.now() - days * 24 * 60 * 60 * 1000).toISOString();
+  await getSupabaseBrowser()
+    .from("audit_logs")
+    .delete()
+    .lt("created_at", cutoff);
 }

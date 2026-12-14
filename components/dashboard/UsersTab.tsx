@@ -1,13 +1,9 @@
 "use client";
 
 import { FormEvent, useEffect, useState } from "react";
-import {
-  EmailAuthProvider,
-  reauthenticateWithCredential,
-  updatePassword,
-} from "firebase/auth";
 import { writeAuditLog } from "@/lib/audit";
-import { getFirebaseAuth } from "@/lib/firebase";
+import { getAccessToken } from "@/lib/auth-client";
+import { getSupabaseBrowser } from "@/lib/supabase/client";
 import { isOwnerEmail } from "@/lib/owner";
 import {
   roleDescription,
@@ -58,7 +54,7 @@ export function UsersTab({
 
     setSaving(true);
     try {
-      const token = await getFirebaseAuth().currentUser?.getIdToken();
+      const token = await getAccessToken();
       if (!token) throw new Error("سجل الدخول أولاً");
 
       const res = await fetch("/api/dashboard/users", {
@@ -100,7 +96,7 @@ export function UsersTab({
     setStatus("");
     setRemovingUid(row.uid);
     try {
-      const token = await getFirebaseAuth().currentUser?.getIdToken();
+      const token = await getAccessToken();
       if (!token) throw new Error("سجل الدخول أولاً");
 
       const res = await fetch("/api/dashboard/users", {
@@ -312,11 +308,20 @@ function ChangePasswordCard() {
 
     setSaving(true);
     try {
-      const user = getFirebaseAuth().currentUser;
+      const supabase = getSupabaseBrowser();
+      const {
+        data: { user },
+      } = await supabase.auth.getUser();
       if (!user?.email) throw new Error("سجل الدخول أولاً");
-      const cred = EmailAuthProvider.credential(user.email, current);
-      await reauthenticateWithCredential(user, cred);
-      await updatePassword(user, next);
+      const { error: reauthError } = await supabase.auth.signInWithPassword({
+        email: user.email,
+        password: current,
+      });
+      if (reauthError) throw reauthError;
+      const { error: updateError } = await supabase.auth.updateUser({
+        password: next,
+      });
+      if (updateError) throw updateError;
       await writeAuditLog({
         action: "admin.password",
         summary: "تغيير كلمة سر لوحة التحكم",

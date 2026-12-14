@@ -1,15 +1,4 @@
 import {
-  collection,
-  doc,
-  getDoc,
-  getDocs,
-  runTransaction,
-} from "firebase/firestore";
-import { getFirebaseDb } from "./firebase";
-import {
-  ORDERS_COLLECTION,
-  PRODUCTS_COLLECTION,
-  STORE_DOC,
   shippingForSubtotal,
   type Fulfillment,
   type Order,
@@ -18,7 +7,8 @@ import {
   type Product,
   type StoreSettings,
 } from "./commerce";
-import { parseProduct, parseStoreSettings } from "./commerce-store";
+import { parseProduct, parseStoreSettings } from "./supabase/mappers";
+import { createAnonServerClient } from "./supabase/server";
 import { isValidEgyptMobile, normalizeEgyptMobile } from "./phone";
 import { defaultStoreSettings } from "./seed";
 
@@ -36,18 +26,16 @@ export type PlaceOrderInput = {
   lang: "ar" | "en";
 };
 
-function newOrderId() {
-  return `ord_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`;
-}
-
-function orderNumber() {
-  const stamp = new Date();
-  const y = stamp.getFullYear().toString().slice(-2);
-  const m = String(stamp.getMonth() + 1).padStart(2, "0");
-  const d = String(stamp.getDate()).padStart(2, "0");
-  const r = Math.floor(Math.random() * 900 + 100);
-  return `W${y}${m}${d}-${r}`;
-}
+const CLIENT_ORDER_ERRORS = new Set([
+  "invalid_payload",
+  "empty_cart",
+  "invalid_name",
+  "invalid_phone",
+  "invalid_address",
+  "invalid_qty",
+  "product_unavailable",
+  "out_of_stock",
+]);
 
 function assertPlaceOrderInput(input: PlaceOrderInput) {
   if (!input || typeof input !== "object") {
@@ -64,11 +52,22 @@ function assertPlaceOrderInput(input: PlaceOrderInput) {
   }
 }
 
+function mapRpcError(message: string): Error {
+  for (const code of CLIENT_ORDER_ERRORS) {
+    if (message.includes(code)) return new Error(code);
+  }
+  return new Error("order_failed");
+}
+
 async function readStore(): Promise<StoreSettings> {
   try {
-    const snap = await getDoc(doc(getFirebaseDb(), ...STORE_DOC));
-    if (!snap.exists()) return defaultStoreSettings();
-    return parseStoreSettings(snap.data());
+    const { data, error } = await createAnonServerClient()
+      .from("store_settings")
+      .select("data")
+      .eq("id", "store")
+      .maybeSingle();
+    if (error || !data) return defaultStoreSettings();
+    return parseStoreSettings(data.data);
   } catch {
     return defaultStoreSettings();
   }
@@ -126,94 +125,57 @@ export async function placeOrder(input: PlaceOrderInput): Promise<Order> {
     paymentMethod = "instapay";
   }
 
-  const id = newOrderId();
-  const number = orderNumber();
-  const createdAt = Date.now();
-  const lang = input.lang === "en" ? "en" : "ar";
   const city = String(input.customer.city ?? "").trim();
   const address = String(input.customer.address ?? "").trim();
   const notes = String(input.customer.notes ?? "").trim().slice(0, 500);
+  const lang = input.lang === "en" ? "en" : "ar";
+
+  const payload = {
+    items: [...qtyByProduct.entries()].map(([productId, qty]) => ({
+      productId,
+      qty,
+    })),
+    customer: { name, phone, city, address, notes },
+    fulfillment,
+    paymentMethod,
+    lang,
+  };
 
   try {
-    return await runTransaction(getFirebaseDb(), async (tx) => {
-      const productSnaps = new Map<
-        string,
-        { ref: ReturnType<typeof doc>; product: Product }
-      >();
-
-      for (const productId of ids) {
-        const ref = doc(getFirebaseDb(), PRODUCTS_COLLECTION, productId);
-        const snap = await tx.get(ref);
-        if (!snap.exists()) throw new Error("product_unavailable");
-        const product = parseProduct(
-          snap.id,
-          snap.data() as Record<string, unknown>,
-        );
-        if (product.status !== "active") throw new Error("product_unavailable");
-        productSnaps.set(productId, { ref, product });
-      }
-
-      const lineItems: OrderItem[] = [];
-      for (const productId of ids) {
-        const qty = qtyByProduct.get(productId) || 0;
-        const row = productSnaps.get(productId);
-        if (!row) throw new Error("product_unavailable");
-        if (row.product.stock < qty) throw new Error("out_of_stock");
-        lineItems.push({
-          productId: row.product.id,
-          name: row.product.name,
-          price: row.product.price,
-          qty,
-          image: row.product.images[0] || "/assets/logo.jpeg",
-        });
-      }
-
-      const subtotal = lineItems.reduce(
-        (sum, item) => sum + item.price * item.qty,
-        0,
-      );
-      const shipping = shippingForSubtotal(settings, subtotal, fulfillment);
-      const order: Order = {
-        id,
-        number,
-        items: lineItems,
-        customer: { name, phone, city, address, notes },
-        fulfillment,
-        paymentMethod,
-        status: "new",
-        totals: {
-          subtotal,
-          shipping,
-          total: subtotal + shipping,
-        },
-        lang,
-        createdAt,
-      };
-
-      tx.set(doc(getFirebaseDb(), ORDERS_COLLECTION, id), order);
-
-      const updatedAt = Date.now();
-      for (const item of lineItems) {
-        const row = productSnaps.get(item.productId);
-        if (!row) continue;
-        const nextStock = row.product.stock - item.qty;
-        // Only stock + updatedAt — required by isStockOnlyDecrement rules.
-        tx.set(
-          row.ref,
-          { stock: nextStock, updatedAt },
-          { merge: true },
-        );
-      }
-
-      return order;
+    const { data, error } = await createAnonServerClient().rpc("place_order", {
+      payload,
     });
+    if (error) throw mapRpcError(error.message);
+    if (!data || typeof data !== "object") throw new Error("order_failed");
+    const row = data as Record<string, unknown>;
+    return {
+      id: String(row.id),
+      number: String(row.number),
+      items: (Array.isArray(row.items) ? row.items : []) as OrderItem[],
+      customer: {
+        name,
+        phone,
+        city,
+        address,
+        notes,
+      },
+      fulfillment,
+      paymentMethod: (row.paymentMethod as PaymentMethod) || paymentMethod,
+      status: "new",
+      totals: {
+        subtotal: Number((row.totals as { subtotal?: number })?.subtotal) || 0,
+        shipping: Number((row.totals as { shipping?: number })?.shipping) || 0,
+        total: Number((row.totals as { total?: number })?.total) || 0,
+      },
+      lang,
+      createdAt: Number(row.createdAt) || Date.now(),
+    };
   } catch (error) {
     if (error instanceof Error && CLIENT_ORDER_ERRORS.has(error.message)) {
       throw error;
     }
-    // Local demo without Firebase: still return a built order object.
     if (process.env.NODE_ENV !== "production") {
-      console.warn("[wanas] order transaction failed; demo fallback", error);
+      console.warn("[wanas] order RPC failed; demo fallback", error);
       const { seedProducts } = await import("./seed");
       const seedMap = new Map(seedProducts().map((p) => [p.id, p]));
       const lineItems: OrderItem[] = [];
@@ -238,8 +200,8 @@ export async function placeOrder(input: PlaceOrderInput): Promise<Order> {
       );
       const shipping = shippingForSubtotal(settings, subtotal, fulfillment);
       return {
-        id,
-        number,
+        id: `ord_demo_${Date.now().toString(36)}`,
+        number: `W-DEMO`,
         items: lineItems,
         customer: { name, phone, city, address, notes },
         fulfillment,
@@ -251,33 +213,24 @@ export async function placeOrder(input: PlaceOrderInput): Promise<Order> {
           total: subtotal + shipping,
         },
         lang,
-        createdAt,
+        createdAt: Date.now(),
       };
     }
-    console.error("[wanas] order transaction failed", error);
-    throw new Error("order_failed");
+    console.error("[wanas] order RPC failed", error);
+    throw error instanceof Error ? error : new Error("order_failed");
   }
 }
 
-const CLIENT_ORDER_ERRORS = new Set([
-  "invalid_payload",
-  "empty_cart",
-  "invalid_name",
-  "invalid_phone",
-  "invalid_address",
-  "invalid_qty",
-  "product_unavailable",
-  "out_of_stock",
-]);
-
 export async function listActiveProductsServer(): Promise<Product[]> {
   try {
-    const snap = await getDocs(collection(getFirebaseDb(), PRODUCTS_COLLECTION));
-    const rows = snap.docs
-      .map((item) =>
-        parseProduct(item.id, item.data() as Record<string, unknown>),
-      )
-      .filter((p) => p.status === "active");
+    const { data, error } = await createAnonServerClient()
+      .from("products")
+      .select("*")
+      .eq("status", "active");
+    if (error) throw error;
+    const rows = (data || []).map((row) =>
+      parseProduct(String(row.id), row as Record<string, unknown>),
+    );
     if (rows.length) return rows;
   } catch {
     /* fall through */

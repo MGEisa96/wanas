@@ -11,9 +11,9 @@ Arabic-first (RTL) with English toggle. Cart and checkout run on-site. Payment m
 | Layer | Choice |
 | --- | --- |
 | App | Next.js 16, React 19, TypeScript, Tailwind 4 |
-| Data | Cloud Firestore (`products`, `categories`, `orders`, `config/store`) |
-| Auth | Firebase Authentication (dashboard) |
-| Media | Cloudinary via `/api/cloudinary/upload` (folder `wanas`) |
+| Data | Supabase Postgres (`products`, `categories`, `orders`, `store_settings`) |
+| Auth | Supabase Auth (dashboard staff) |
+| Media | Cloudinary primary; Supabase Storage bucket `wanas` as fallback |
 | Hosting | Vercel |
 
 ## Run
@@ -21,7 +21,10 @@ Arabic-first (RTL) with English toggle. Cart and checkout run on-site. Payment m
 ```bash
 cd wanas
 npm install
-cp .env.local.example .env.local   # add Firebase + Cloudinary
+cp .env.local.example .env.local   # add Supabase + Cloudinary
+# Apply SQL: supabase/migrations/20260314190000_wanas_initial_schema.sql
+# (dashboard SQL editor or: supabase db push)
+npm run seed:supabase             # optional catalog seed
 npm run dev
 ```
 
@@ -29,7 +32,7 @@ npm run dev
 - Shop: http://localhost:3000/shop  
 - Dashboard: http://localhost:3000/dashboard  
 
-Without Firebase env, the storefront still runs on **seed products** in `lib/seed.ts`. Orders may not persist until Firebase is configured.
+Without Supabase env, the storefront falls back to **seed products** in `lib/seed.ts`.
 
 ## Storefront routes
 
@@ -46,10 +49,12 @@ Without Firebase env, the storefront still runs on **seed products** in `lib/see
 
 Login → Overview, Orders, Products, Categories, Store settings, Users, Logs (owner), Errors.
 
-Deploy Firestore rules:
+Create the owner in Supabase Auth, then insert an `admins` row for that `uid` (owner email is `mge3696@gmail.com`).
+
+Import a Firestore JSON dump (if migrating data):
 
 ```bash
-firebase deploy --only firestore:rules
+node --env-file=.env.local scripts/import-catalog.mjs path/to/export.json
 ```
 
 ## Cursor skill

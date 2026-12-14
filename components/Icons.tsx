@@ -248,3 +248,31 @@ export function PlusIcon({ className = "h-5 w-5" }: { className?: string }) {
     </svg>
   );
 }
+
+export function EyeIcon({ className = "h-5 w-5" }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" className={className} aria-hidden>
+      <path
+        d="M2.5 12s3.5-6.5 9.5-6.5S21.5 12 21.5 12s-3.5 6.5-9.5 6.5S2.5 12 2.5 12Z"
+        stroke="currentColor"
+        strokeWidth="1.8"
+        strokeLinejoin="round"
+      />
+      <circle cx="12" cy="12" r="2.6" stroke="currentColor" strokeWidth="1.8" />
+    </svg>
+  );
+}
+
+export function EyeOffIcon({ className = "h-5 w-5" }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" className={className} aria-hidden>
+      <path
+        d="M3 3l18 18M10.1 10.2a2.6 2.6 0 0 0 3.7 3.7M7.1 7.4C5 8.7 3.5 10.7 2.5 12c0 0 3.5 6.5 9.5 6.5 1.5 0 2.9-.3 4.1-.8M16.7 15.3c1.5-1 2.7-2.5 3.8-3.3 0 0-3.5-6.5-9.5-6.5-1 .0-1.9.1-2.8.4"
+        stroke="currentColor"
+        strokeWidth="1.8"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}

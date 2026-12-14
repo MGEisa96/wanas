@@ -3,7 +3,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { onAuthStateChanged, signOut, type User } from "firebase/auth";
 import {
   ORDER_STATUSES,
   ORDER_STATUS_LABELS,
@@ -34,7 +33,8 @@ import {
 } from "@/lib/commerce-store";
 import { defaultStoreSettings } from "@/lib/seed";
 import { emptyCopy } from "@/lib/copy";
-import { getFirebaseAuth } from "@/lib/firebase";
+import { signOutDashboard, type SessionUser } from "@/lib/auth-client";
+import { getSupabaseBrowser } from "@/lib/supabase/client";
 import { isOwnerEmail } from "@/lib/owner";
 import {
   roleLabel,
@@ -97,7 +97,7 @@ type TabId = (typeof TABS)[number]["id"];
 
 export function DashboardApp() {
   const router = useRouter();
-  const [user, setUser] = useState<User | null>(null);
+  const [user, setUser] = useState<SessionUser | null>(null);
   const [boot, setBoot] = useState(true);
   const [tab, setTab] = useState<TabId>("overview");
   const [products, setProducts] = useState<Product[]>([]);
@@ -110,50 +110,63 @@ export function DashboardApp() {
   const seenOrderIds = useRef<Set<string> | null>(null);
 
   useEffect(() => {
-    const auth = getFirebaseAuth();
-    return onAuthStateChanged(auth, (next) => {
+    const supabase = getSupabaseBrowser();
+
+    async function gate(next: SessionUser | null) {
       if (!next) {
         setUser(null);
         setBoot(false);
         router.replace("/dashboard/login");
         return;
       }
-
-      void (async () => {
-        try {
-          const status = await touchCurrentAdmin(
-            next.uid,
-            next.email || "",
-          );
-          if (status === "removed") {
-            try {
-              sessionStorage.setItem("dashboardRemoved", "1");
-            } catch {
-              /* ignore */
-            }
-            await signOut(auth);
-            setUser(null);
-            setBoot(false);
-            router.replace("/dashboard/login");
-            return;
-          }
-          setUser(next);
-          setBoot(false);
-          void seedCatalogIfEmpty().catch(() => undefined);
-        } catch (error) {
-          console.error("[wanas] dashboard auth gate failed", error);
+      try {
+        const status = await touchCurrentAdmin(next.uid, next.email || "");
+        if (status === "removed") {
           try {
             sessionStorage.setItem("dashboardRemoved", "1");
           } catch {
             /* ignore */
           }
-          await signOut(auth).catch(() => undefined);
+          await signOutDashboard();
           setUser(null);
           setBoot(false);
           router.replace("/dashboard/login");
+          return;
         }
-      })();
+        setUser(next);
+        setBoot(false);
+        void seedCatalogIfEmpty().catch(() => undefined);
+      } catch (error) {
+        console.error("[wanas] dashboard auth gate failed", error);
+        try {
+          sessionStorage.setItem("dashboardRemoved", "1");
+        } catch {
+          /* ignore */
+        }
+        await signOutDashboard().catch(() => undefined);
+        setUser(null);
+        setBoot(false);
+        router.replace("/dashboard/login");
+      }
+    }
+
+    void supabase.auth.getSession().then(({ data }) => {
+      const session = data.session;
+      void gate(
+        session?.user
+          ? { uid: session.user.id, email: session.user.email ?? null }
+          : null,
+      );
     });
+
+    const { data } = supabase.auth.onAuthStateChange((_event, session) => {
+      void gate(
+        session?.user
+          ? { uid: session.user.id, email: session.user.email ?? null }
+          : null,
+      );
+    });
+    return () => data.subscription.unsubscribe();
   }, [router]);
 
   useEffect(() => {
@@ -169,7 +182,7 @@ export function DashboardApp() {
         } catch {
           /* ignore */
         }
-        await signOut(getFirebaseAuth()).catch(() => undefined);
+        await signOutDashboard().catch(() => undefined);
         setUser(null);
         router.replace("/dashboard/login");
       })();
@@ -316,7 +329,7 @@ export function DashboardApp() {
             </Link>
             <button
               type="button"
-              onClick={() => void signOut(getFirebaseAuth())}
+              onClick={() => void signOutDashboard()}
               className="min-h-11 rounded-full bg-foreground px-4 py-2 text-sm font-bold text-background"
             >
               خروج

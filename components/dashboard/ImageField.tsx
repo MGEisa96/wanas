@@ -1,8 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { getFirebaseAuth } from "@/lib/firebase";
-import { uploadImageToFirebaseStorage } from "@/lib/media-upload";
+import { getAccessToken } from "@/lib/auth-client";
+import { uploadImageToSupabaseStorage } from "@/lib/media-upload";
 
 const FALLBACK_IMAGES = [
   { src: "/assets/logo.jpeg", name: "شعار ونس" },
@@ -54,7 +54,7 @@ export function ImageField({
     setUploading(true);
     setError("");
     try {
-      const token = await getFirebaseAuth().currentUser?.getIdToken(true);
+      const token = await getAccessToken(true);
       if (!token) throw new Error("سجل الدخول أولاً");
 
       const cloudinaryConfigured = Boolean(
@@ -63,7 +63,7 @@ export function ImageField({
 
       // Skip Cloudinary round-trip when public cloud name is unset.
       if (!cloudinaryConfigured) {
-        const url = await uploadImageToFirebaseStorage(file);
+        const url = await uploadImageToSupabaseStorage(file);
         onChange(url);
         return;
       }
@@ -93,7 +93,7 @@ export function ImageField({
         /cloudinary|غير مضبوط|مفاتيح/i.test(data.error || raw || "");
 
       if (cloudinaryMissing || res.status === 500) {
-        const url = await uploadImageToFirebaseStorage(file);
+        const url = await uploadImageToSupabaseStorage(file);
         onChange(url);
         return;
       }

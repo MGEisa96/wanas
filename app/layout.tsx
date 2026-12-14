@@ -2,7 +2,6 @@ import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import { Cairo } from "next/font/google";
 import { ErrorTracker } from "@/components/ErrorTracker";
-import { FirebaseAnalytics } from "@/components/FirebaseAnalytics";
 import { MotionRoot } from "@/components/MotionRoot";
 import { CartProvider } from "@/lib/cart";
 import { StoreProvider } from "@/lib/store";
@@ -40,7 +39,6 @@ export default function RootLayout({ children }: { children: ReactNode }) {
         <script dangerouslySetInnerHTML={{ __html: THEME_BOOTSTRAP_SCRIPT }} />
       </head>
       <body className="min-h-dvh bg-background font-sans text-foreground">
-        <FirebaseAnalytics />
         <ErrorTracker />
         <UiProvider>
           <StoreProvider>

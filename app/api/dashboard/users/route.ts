@@ -2,8 +2,8 @@ import {
   requireDashboardOwner,
   requireDashboardStaff,
 } from "@/lib/auth-server";
-import { FIREBASE_WEB_CONFIG } from "@/lib/firebase-config";
 import { isOwnerEmail } from "@/lib/owner";
+import { createServiceClient } from "@/lib/supabase/server";
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -13,9 +13,11 @@ export async function POST(request: Request) {
     return Response.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  const apiKey = FIREBASE_WEB_CONFIG.apiKey;
-  if (!apiKey) {
-    return Response.json({ error: "Firebase is not configured" }, { status: 500 });
+  let admin;
+  try {
+    admin = createServiceClient();
+  } catch {
+    return Response.json({ error: "Supabase is not configured" }, { status: 500 });
   }
 
   const body = (await request.json()) as { email?: string; password?: string };
@@ -38,50 +40,45 @@ export async function POST(request: Request) {
     );
   }
 
-  const res = await fetch(
-    `https://identitytoolkit.googleapis.com/v1/accounts:signUp?key=${apiKey}`,
-    {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        email,
-        password,
-        returnSecureToken: true,
-      }),
-    },
-  );
-  const data = (await res.json()) as {
-    localId?: string;
-    email?: string;
-    error?: { message?: string };
-  };
+  const { data, error } = await admin.auth.admin.createUser({
+    email,
+    password,
+    email_confirm: true,
+  });
 
-  if (!res.ok || !data.localId) {
+  if (error || !data.user) {
+    const message = error?.message || "";
+    if (/already|registered|exists/i.test(message)) {
+      return Response.json({ error: "البريد مسجّل قبل كده" }, { status: 409 });
+    }
     return Response.json(
-      { error: firebaseError(data.error?.message) },
-      { status: data.error?.message === "EMAIL_EXISTS" ? 409 : 400 },
+      { error: message || "فشل إنشاء المستخدم" },
+      { status: 400 },
     );
   }
 
-  const createdEmail = (data.email ?? email).toLowerCase();
+  const createdEmail = (data.user.email ?? email).toLowerCase();
   const createdBy = (actor.email ?? actor.localId).toLowerCase();
-  const saved = await createAdminDocument(actor.token, {
-    uid: data.localId,
+  const { error: adminError } = await admin.from("admins").insert({
+    uid: data.user.id,
     email: createdEmail,
-    createdBy,
+    role: "admin",
+    created_by: createdBy,
   });
-  if (!saved) {
+
+  if (adminError) {
+    await admin.auth.admin.deleteUser(data.user.id).catch(() => undefined);
     return Response.json(
       {
         error:
-          "الحساب اتعمل في Firebase لكن تسجيله في القائمة فشل. حاول تاني أو شيله من Authentication.",
+          "الحساب اتعمل لكن تسجيله في القائمة فشل. حاول تاني.",
       },
       { status: 500 },
     );
   }
 
   return Response.json({
-    uid: data.localId,
+    uid: data.user.id,
     email: createdEmail,
     createdBy,
   });
@@ -93,6 +90,13 @@ export async function DELETE(request: Request) {
     return Response.json({ error: "Unauthorized" }, { status: 401 });
   }
 
+  let admin;
+  try {
+    admin = createServiceClient();
+  } catch {
+    return Response.json({ error: "Supabase is not configured" }, { status: 500 });
+  }
+
   const body = (await request.json()) as { uid?: string };
   const uid = body.uid?.trim() ?? "";
   if (!uid) {
@@ -102,74 +106,28 @@ export async function DELETE(request: Request) {
     return Response.json({ error: "مينفعش تشيل حسابك" }, { status: 400 });
   }
 
-  const projectId = process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID ?? "wanas";
-  const docUrl = `https://firestore.googleapis.com/v1/projects/${projectId}/databases/(default)/documents/admins/${uid}`;
-  const snap = await fetch(docUrl, {
-    headers: { Authorization: `Bearer ${actor.token}` },
-  });
-  if (!snap.ok) {
+  const { data: row, error: readError } = await admin
+    .from("admins")
+    .select("email")
+    .eq("uid", uid)
+    .maybeSingle();
+  if (readError || !row) {
     return Response.json({ error: "المستخدم غير موجود" }, { status: 404 });
   }
-
-  const doc = (await snap.json()) as {
-    fields?: { email?: { stringValue?: string } };
-  };
-  const email = doc.fields?.email?.stringValue ?? "";
+  const email = String(row.email ?? "");
   if (isOwnerEmail(email)) {
     return Response.json({ error: "مينفعش تشيل حساب المالك" }, { status: 400 });
   }
 
-  const del = await fetch(docUrl, {
-    method: "DELETE",
-    headers: { Authorization: `Bearer ${actor.token}` },
-  });
-  if (!del.ok) {
+  const { error: delError } = await admin.from("admins").delete().eq("uid", uid);
+  if (delError) {
     return Response.json({ error: "فشل حذف المستخدم" }, { status: 400 });
   }
 
+  // BUG-010: also delete Auth user
+  await admin.auth.admin.deleteUser(uid).catch((error) => {
+    console.warn("[wanas] auth delete failed after admin row removal", error);
+  });
+
   return Response.json({ uid, email });
-}
-
-function projectId() {
-  return process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID ?? "wanas";
-}
-
-async function createAdminDocument(
-  token: string,
-  input: { uid: string; email: string; createdBy: string },
-) {
-  const res = await fetch(
-    `https://firestore.googleapis.com/v1/projects/${projectId()}/databases/(default)/documents/admins?documentId=${input.uid}`,
-    {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${token}`,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        fields: {
-          email: { stringValue: input.email },
-          role: { stringValue: "admin" },
-          createdBy: { stringValue: input.createdBy },
-          createdAt: { timestampValue: new Date().toISOString() },
-        },
-      }),
-    },
-  );
-  return res.ok;
-}
-
-function firebaseError(code?: string) {
-  switch (code) {
-    case "EMAIL_EXISTS":
-      return "البريد مسجّل قبل كده";
-    case "WEAK_PASSWORD":
-      return "كلمة السر ضعيفة";
-    case "INVALID_EMAIL":
-      return "البريد غير صحيح";
-    case "OPERATION_NOT_ALLOWED":
-      return "تسجيل البريد غير مفعّل في Firebase";
-    default:
-      return "فشل إنشاء المستخدم";
-  }
 }

@@ -1,14 +1,5 @@
-import {
-  collection,
-  doc,
-  getDoc,
-  onSnapshot,
-  serverTimestamp,
-  setDoc,
-  type Timestamp,
-} from "firebase/firestore";
-import { getFirebaseDb } from "./firebase";
 import { isOwnerEmail } from "./owner";
+import { getSupabaseBrowser } from "./supabase/client";
 
 export type AdminRole = "owner" | "admin";
 
@@ -36,39 +27,38 @@ export function roleDescription(role: AdminRole) {
 }
 
 export async function touchCurrentAdmin(uid: string, email: string) {
-  const ref = doc(getFirebaseDb(), "admins", uid);
+  const supabase = getSupabaseBrowser();
   const role = roleOfEmail(email);
+  const normalized = email.trim().toLowerCase();
 
   if (role === "owner") {
-    await setDoc(
-      ref,
-      {
-        email: email.trim().toLowerCase(),
-        role,
-        createdBy: email.trim().toLowerCase(),
-        lastSeenAt: serverTimestamp(),
-      },
-      { merge: true },
-    );
+    const { error } = await supabase.from("admins").upsert({
+      uid,
+      email: normalized,
+      role,
+      created_by: normalized,
+      last_seen_at: new Date().toISOString(),
+    });
+    if (error) throw error;
     return "ok" as const;
   }
 
-  try {
-    const snap = await getDoc(ref);
-    if (!snap.exists()) return "removed" as const;
-  } catch {
-    return "removed" as const;
-  }
+  const { data, error: readError } = await supabase
+    .from("admins")
+    .select("uid")
+    .eq("uid", uid)
+    .maybeSingle();
+  if (readError || !data) return "removed" as const;
 
-  await setDoc(
-    ref,
-    {
-      email: email.trim().toLowerCase(),
+  const { error } = await supabase
+    .from("admins")
+    .update({
+      email: normalized,
       role: "admin",
-      lastSeenAt: serverTimestamp(),
-    },
-    { merge: true },
-  );
+      last_seen_at: new Date().toISOString(),
+    })
+    .eq("uid", uid);
+  if (error) return "removed" as const;
   return "ok" as const;
 }
 
@@ -77,41 +67,81 @@ export function subscribeAdminPresence(
   onExists: (exists: boolean) => void,
   onError?: (error: Error) => void,
 ) {
-  return onSnapshot(
-    doc(getFirebaseDb(), "admins", uid),
-    (snap) => onExists(snap.exists()),
-    (error) => onError?.(error),
-  );
+  const supabase = getSupabaseBrowser();
+  const reload = () => {
+    void supabase
+      .from("admins")
+      .select("uid")
+      .eq("uid", uid)
+      .maybeSingle()
+      .then(({ data, error }) => {
+        if (error) {
+          onError?.(new Error(error.message));
+          onExists(false);
+          return;
+        }
+        onExists(Boolean(data));
+      });
+  };
+  reload();
+  const channel = supabase
+    .channel(`admin-presence-${uid}`)
+    .on(
+      "postgres_changes",
+      { event: "*", schema: "public", table: "admins", filter: `uid=eq.${uid}` },
+      () => reload(),
+    )
+    .subscribe();
+  return () => {
+    void supabase.removeChannel(channel);
+  };
 }
 
 export function subscribeAdmins(
   onData: (rows: DashboardAdmin[]) => void,
   onError?: (error: Error) => void,
 ) {
-  return onSnapshot(
-    collection(getFirebaseDb(), "admins"),
-    (snap) => {
-      const rows = snap.docs
-        .map((item) => {
-          const data = item.data();
-          const createdAt = data.createdAt as Timestamp | undefined;
-          const lastSeenAt = data.lastSeenAt as Timestamp | undefined;
-          const email = String(data.email ?? "");
-          return {
-            uid: item.id,
-            email,
-            role: roleOfEmail(email),
-            createdBy: String(data.createdBy ?? ""),
-            createdAt: createdAt?.toDate?.() ?? null,
-            lastSeenAt: lastSeenAt?.toDate?.() ?? null,
-          };
-        })
-        .sort((a, b) => {
-          if (a.role !== b.role) return a.role === "owner" ? -1 : 1;
-          return a.email.localeCompare(b.email);
-        });
-      onData(rows);
-    },
-    (error) => onError?.(error),
-  );
+  const supabase = getSupabaseBrowser();
+  const reload = () => {
+    void supabase
+      .from("admins")
+      .select("*")
+      .then(({ data, error }) => {
+        if (error) {
+          onError?.(new Error(error.message));
+          return;
+        }
+        const rows = (data || [])
+          .map((item) => {
+            const email = String(item.email ?? "");
+            return {
+              uid: String(item.uid),
+              email,
+              role: roleOfEmail(email),
+              createdBy: String(item.created_by ?? ""),
+              createdAt: item.created_at ? new Date(String(item.created_at)) : null,
+              lastSeenAt: item.last_seen_at
+                ? new Date(String(item.last_seen_at))
+                : null,
+            };
+          })
+          .sort((a, b) => {
+            if (a.role !== b.role) return a.role === "owner" ? -1 : 1;
+            return a.email.localeCompare(b.email);
+          });
+        onData(rows);
+      });
+  };
+  reload();
+  const channel = supabase
+    .channel("admins-list")
+    .on(
+      "postgres_changes",
+      { event: "*", schema: "public", table: "admins" },
+      () => reload(),
+    )
+    .subscribe();
+  return () => {
+    void supabase.removeChannel(channel);
+  };
 }

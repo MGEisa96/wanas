@@ -8,8 +8,7 @@ const FALLBACK = "/assets/logo.jpeg";
 const ALLOWED_HOSTS = new Set([
   "res.cloudinary.com",
   "images.unsplash.com",
-  "firebasestorage.googleapis.com",
-  "wanas-47c35.firebasestorage.app",
+  "alvbrsfpfhgpbzfwjqtd.supabase.co",
 ]);
 
 function resolveSrc(src: string | undefined | null) {

@@ -1,26 +1,35 @@
-import { ref, uploadBytes, getDownloadURL } from "firebase/storage";
-import { getFirebaseAuth, getFirebaseStorage } from "./firebase";
+import { getSupabaseBrowser } from "./supabase/client";
 
 function safeName(name: string) {
   return name.replace(/[^a-zA-Z0-9._-]+/g, "_").slice(0, 80) || "image";
 }
 
-/** Upload product/media images via Firebase Storage (works without Cloudinary). */
+/** Fallback upload via Supabase Storage when Cloudinary is unavailable. */
 export async function uploadImageToFirebaseStorage(file: File): Promise<string> {
-  const user = getFirebaseAuth().currentUser;
+  return uploadImageToSupabaseStorage(file);
+}
+
+export async function uploadImageToSupabaseStorage(file: File): Promise<string> {
+  const supabase = getSupabaseBrowser();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
   if (!user) throw new Error("سجل الدخول أولاً");
 
   try {
-    const path = `wanas/uploads/${user.uid}/${Date.now()}-${safeName(file.name)}`;
-    const storageRef = ref(getFirebaseStorage(), path);
-    const snap = await uploadBytes(storageRef, file, {
+    const path = `uploads/${user.id}/${Date.now()}-${safeName(file.name)}`;
+    const { error } = await supabase.storage.from("wanas").upload(path, file, {
       contentType: file.type || "image/jpeg",
-      cacheControl: "public,max-age=31536000",
+      upsert: false,
+      cacheControl: "31536000",
     });
-    return getDownloadURL(snap.ref);
+    if (error) throw error;
+    const { data } = supabase.storage.from("wanas").getPublicUrl(path);
+    if (!data.publicUrl) throw new Error("فشل رفع الصورة");
+    return data.publicUrl;
   } catch (cause) {
     const raw = cause instanceof Error ? cause.message : String(cause);
-    if (/storage\/|bucket|404|not.?found|unauthorized|permission/i.test(raw)) {
+    if (/bucket|not.?found|unauthorized|permission|row-level/i.test(raw)) {
       throw new Error(
         "رفع الملفات غير مفعّل بعد. الصقي رابط صورة (Unsplash أو أي URL) في الحقل بالأسفل.",
       );
