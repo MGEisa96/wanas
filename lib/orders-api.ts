@@ -3,7 +3,7 @@ import {
   doc,
   getDoc,
   getDocs,
-  setDoc,
+  runTransaction,
 } from "firebase/firestore";
 import { getFirebaseDb } from "./firebase";
 import {
@@ -49,6 +49,21 @@ function orderNumber() {
   return `W${y}${m}${d}-${r}`;
 }
 
+function assertPlaceOrderInput(input: PlaceOrderInput) {
+  if (!input || typeof input !== "object") {
+    throw new Error("invalid_payload");
+  }
+  if (!input.customer || typeof input.customer !== "object") {
+    throw new Error("invalid_payload");
+  }
+  if (!Array.isArray(input.items)) {
+    throw new Error("empty_cart");
+  }
+  if (input.items.length === 0) {
+    throw new Error("empty_cart");
+  }
+}
+
 async function readStore(): Promise<StoreSettings> {
   try {
     const snap = await getDoc(doc(getFirebaseDb(), ...STORE_DOC));
@@ -59,69 +74,38 @@ async function readStore(): Promise<StoreSettings> {
   }
 }
 
-async function readProductsByIds(ids: string[]): Promise<Map<string, Product>> {
-  const map = new Map<string, Product>();
-  await Promise.all(
-    ids.map(async (id) => {
-      try {
-        const snap = await getDoc(doc(getFirebaseDb(), PRODUCTS_COLLECTION, id));
-        if (snap.exists()) {
-          map.set(id, parseProduct(snap.id, snap.data() as Record<string, unknown>));
-        }
-      } catch {
-        /* seed fallback handled by caller */
-      }
-    }),
-  );
-  return map;
-}
-
 export async function placeOrder(input: PlaceOrderInput): Promise<Order> {
-  const name = input.customer.name.trim();
-  const phone = normalizeEgyptMobile(input.customer.phone);
+  assertPlaceOrderInput(input);
+
+  const name = String(input.customer.name ?? "").trim();
+  const phone = normalizeEgyptMobile(String(input.customer.phone ?? ""));
   if (!name || name.length > 120) throw new Error("invalid_name");
   if (!isValidEgyptMobile(phone)) {
     throw new Error("invalid_phone");
   }
-  if (!Array.isArray(input.items) || input.items.length === 0) {
-    throw new Error("empty_cart");
+
+  const qtyByProduct = new Map<string, number>();
+  for (const line of input.items) {
+    if (!line || typeof line !== "object") throw new Error("invalid_payload");
+    const productId = String(line.productId ?? "").trim();
+    if (!productId) throw new Error("product_unavailable");
+    const qty = Math.floor(Number(line.qty) || 0);
+    if (qty < 1 || qty > 99) throw new Error("invalid_qty");
+    qtyByProduct.set(productId, (qtyByProduct.get(productId) || 0) + qty);
+  }
+  for (const qty of qtyByProduct.values()) {
+    if (qty > 99) throw new Error("invalid_qty");
   }
 
   const settings = await readStore();
-  const ids = [...new Set(input.items.map((item) => item.productId))];
-  let products = await readProductsByIds(ids);
-
-  if (products.size === 0) {
-    const { seedProducts } = await import("./seed");
-    for (const product of seedProducts()) {
-      if (ids.includes(product.id)) products.set(product.id, product);
-    }
-  }
-
-  const lineItems: OrderItem[] = [];
-  for (const line of input.items) {
-    const qty = Math.floor(Number(line.qty) || 0);
-    if (qty < 1 || qty > 99) throw new Error("invalid_qty");
-    const product = products.get(line.productId);
-    if (!product || product.status !== "active") {
-      throw new Error("product_unavailable");
-    }
-    if (product.stock < qty) throw new Error("out_of_stock");
-    lineItems.push({
-      productId: product.id,
-      name: product.name,
-      price: product.price,
-      qty,
-      image: product.images[0] || "/assets/logo.jpeg",
-    });
-  }
+  const ids = [...qtyByProduct.keys()];
 
   const fulfillment: Fulfillment =
     input.fulfillment === "pickup" ? "pickup" : "delivery";
   if (fulfillment === "delivery") {
-    if (!input.customer.city.trim() || !input.customer.address.trim()) {
-      throw new Error("invalid_address");
-    }
+    const city = String(input.customer.city ?? "").trim();
+    const address = String(input.customer.address ?? "").trim();
+    if (!city || !address) throw new Error("invalid_address");
   }
 
   let paymentMethod: PaymentMethod = "cod";
@@ -142,63 +126,149 @@ export async function placeOrder(input: PlaceOrderInput): Promise<Order> {
     paymentMethod = "instapay";
   }
 
-  const subtotal = lineItems.reduce(
-    (sum, item) => sum + item.price * item.qty,
-    0,
-  );
-  const shipping = shippingForSubtotal(settings, subtotal, fulfillment);
   const id = newOrderId();
-  const order: Order = {
-    id,
-    number: orderNumber(),
-    items: lineItems,
-    customer: {
-      name,
-      phone,
-      city: input.customer.city.trim(),
-      address: input.customer.address.trim(),
-      notes: input.customer.notes.trim().slice(0, 500),
-    },
-    fulfillment,
-    paymentMethod,
-    status: "new",
-    totals: {
-      subtotal,
-      shipping,
-      total: subtotal + shipping,
-    },
-    lang: input.lang === "en" ? "en" : "ar",
-    createdAt: Date.now(),
-  };
+  const number = orderNumber();
+  const createdAt = Date.now();
+  const lang = input.lang === "en" ? "en" : "ar";
+  const city = String(input.customer.city ?? "").trim();
+  const address = String(input.customer.address ?? "").trim();
+  const notes = String(input.customer.notes ?? "").trim().slice(0, 500);
 
   try {
-    await setDoc(doc(getFirebaseDb(), ORDERS_COLLECTION, id), order);
-  } catch (error) {
-    // Allow local demo without Firebase: still return the order object.
-    if (process.env.NODE_ENV === "production") throw error;
-    console.warn("[wanas] order not persisted (Firebase unavailable)", error);
-    return order;
-  }
+    return await runTransaction(getFirebaseDb(), async (tx) => {
+      const productSnaps = new Map<
+        string,
+        { ref: ReturnType<typeof doc>; product: Product }
+      >();
 
-  try {
-    await Promise.all(
-      lineItems.map(async (item) => {
-        const product = products.get(item.productId);
-        if (!product) return;
-        const nextStock = Math.max(0, product.stock - item.qty);
-        await setDoc(
-          doc(getFirebaseDb(), PRODUCTS_COLLECTION, item.productId),
-          { stock: nextStock, updatedAt: Date.now() },
+      for (const productId of ids) {
+        const ref = doc(getFirebaseDb(), PRODUCTS_COLLECTION, productId);
+        const snap = await tx.get(ref);
+        if (!snap.exists()) throw new Error("product_unavailable");
+        const product = parseProduct(
+          snap.id,
+          snap.data() as Record<string, unknown>,
+        );
+        if (product.status !== "active") throw new Error("product_unavailable");
+        productSnaps.set(productId, { ref, product });
+      }
+
+      const lineItems: OrderItem[] = [];
+      for (const productId of ids) {
+        const qty = qtyByProduct.get(productId) || 0;
+        const row = productSnaps.get(productId);
+        if (!row) throw new Error("product_unavailable");
+        if (row.product.stock < qty) throw new Error("out_of_stock");
+        lineItems.push({
+          productId: row.product.id,
+          name: row.product.name,
+          price: row.product.price,
+          qty,
+          image: row.product.images[0] || "/assets/logo.jpeg",
+        });
+      }
+
+      const subtotal = lineItems.reduce(
+        (sum, item) => sum + item.price * item.qty,
+        0,
+      );
+      const shipping = shippingForSubtotal(settings, subtotal, fulfillment);
+      const order: Order = {
+        id,
+        number,
+        items: lineItems,
+        customer: { name, phone, city, address, notes },
+        fulfillment,
+        paymentMethod,
+        status: "new",
+        totals: {
+          subtotal,
+          shipping,
+          total: subtotal + shipping,
+        },
+        lang,
+        createdAt,
+      };
+
+      tx.set(doc(getFirebaseDb(), ORDERS_COLLECTION, id), order);
+
+      const updatedAt = Date.now();
+      for (const item of lineItems) {
+        const row = productSnaps.get(item.productId);
+        if (!row) continue;
+        const nextStock = row.product.stock - item.qty;
+        // Only stock + updatedAt — required by isStockOnlyDecrement rules.
+        tx.set(
+          row.ref,
+          { stock: nextStock, updatedAt },
           { merge: true },
         );
-      }),
-    );
-  } catch (error) {
-    console.error("[wanas] order saved but stock decrement failed", error);
-  }
+      }
 
-  return order;
+      return order;
+    });
+  } catch (error) {
+    if (error instanceof Error && CLIENT_ORDER_ERRORS.has(error.message)) {
+      throw error;
+    }
+    // Local demo without Firebase: still return a built order object.
+    if (process.env.NODE_ENV !== "production") {
+      console.warn("[wanas] order transaction failed; demo fallback", error);
+      const { seedProducts } = await import("./seed");
+      const seedMap = new Map(seedProducts().map((p) => [p.id, p]));
+      const lineItems: OrderItem[] = [];
+      for (const productId of ids) {
+        const qty = qtyByProduct.get(productId) || 0;
+        const product = seedMap.get(productId);
+        if (!product || product.status !== "active") {
+          throw new Error("product_unavailable");
+        }
+        if (product.stock < qty) throw new Error("out_of_stock");
+        lineItems.push({
+          productId: product.id,
+          name: product.name,
+          price: product.price,
+          qty,
+          image: product.images[0] || "/assets/logo.jpeg",
+        });
+      }
+      const subtotal = lineItems.reduce(
+        (sum, item) => sum + item.price * item.qty,
+        0,
+      );
+      const shipping = shippingForSubtotal(settings, subtotal, fulfillment);
+      return {
+        id,
+        number,
+        items: lineItems,
+        customer: { name, phone, city, address, notes },
+        fulfillment,
+        paymentMethod,
+        status: "new",
+        totals: {
+          subtotal,
+          shipping,
+          total: subtotal + shipping,
+        },
+        lang,
+        createdAt,
+      };
+    }
+    console.error("[wanas] order transaction failed", error);
+    throw new Error("order_failed");
+  }
 }
+
+const CLIENT_ORDER_ERRORS = new Set([
+  "invalid_payload",
+  "empty_cart",
+  "invalid_name",
+  "invalid_phone",
+  "invalid_address",
+  "invalid_qty",
+  "product_unavailable",
+  "out_of_stock",
+]);
 
 export async function listActiveProductsServer(): Promise<Product[]> {
   try {

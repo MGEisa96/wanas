@@ -39,6 +39,7 @@ import { isOwnerEmail } from "@/lib/owner";
 import {
   roleLabel,
   roleOfEmail,
+  subscribeAdminPresence,
   touchCurrentAdmin,
 } from "@/lib/admins";
 import { ErrorsTab } from "./ErrorsTab";
@@ -111,15 +112,69 @@ export function DashboardApp() {
   useEffect(() => {
     const auth = getFirebaseAuth();
     return onAuthStateChanged(auth, (next) => {
-      setUser(next);
-      setBoot(false);
-      if (!next) router.replace("/dashboard/login");
-      else {
-        void touchCurrentAdmin(next.uid, next.email || "");
-        void seedCatalogIfEmpty().catch(() => undefined);
+      if (!next) {
+        setUser(null);
+        setBoot(false);
+        router.replace("/dashboard/login");
+        return;
       }
+
+      void (async () => {
+        try {
+          const status = await touchCurrentAdmin(
+            next.uid,
+            next.email || "",
+          );
+          if (status === "removed") {
+            try {
+              sessionStorage.setItem("dashboardRemoved", "1");
+            } catch {
+              /* ignore */
+            }
+            await signOut(auth);
+            setUser(null);
+            setBoot(false);
+            router.replace("/dashboard/login");
+            return;
+          }
+          setUser(next);
+          setBoot(false);
+          void seedCatalogIfEmpty().catch(() => undefined);
+        } catch (error) {
+          console.error("[wanas] dashboard auth gate failed", error);
+          try {
+            sessionStorage.setItem("dashboardRemoved", "1");
+          } catch {
+            /* ignore */
+          }
+          await signOut(auth).catch(() => undefined);
+          setUser(null);
+          setBoot(false);
+          router.replace("/dashboard/login");
+        }
+      })();
     });
   }, [router]);
+
+  useEffect(() => {
+    if (!user) return;
+    // Owner is allowed by email in rules; still keep admin doc warm via touch.
+    if (isOwnerEmail(user.email)) return;
+
+    return subscribeAdminPresence(user.uid, (exists) => {
+      if (exists) return;
+      void (async () => {
+        try {
+          sessionStorage.setItem("dashboardRemoved", "1");
+        } catch {
+          /* ignore */
+        }
+        await signOut(getFirebaseAuth()).catch(() => undefined);
+        setUser(null);
+        router.replace("/dashboard/login");
+      })();
+    });
+  }, [user, router]);
 
   useEffect(() => {
     if (!user) return;
