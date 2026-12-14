@@ -297,7 +297,13 @@ export function DashboardApp() {
 
         <div className="space-y-4">
           {message ? (
-            <p className="rounded-2xl border border-primary/30 bg-primary/10 px-4 py-3 text-sm">
+            <p
+              className={`rounded-2xl px-4 py-3 text-sm ${
+                message.startsWith("فشل")
+                  ? "border border-error/30 bg-error/10 text-error"
+                  : "border border-primary/30 bg-primary/10"
+              }`}
+            >
               {message}
             </p>
           ) : null}
@@ -470,13 +476,30 @@ export function DashboardApp() {
                 try {
                   await saveProduct(product);
                   setMessage("تم حفظ المنتج");
+                } catch (error) {
+                  console.error("[wanas] saveProduct failed", error);
+                  setMessage(
+                    error instanceof Error
+                      ? `فشل حفظ المنتج: ${error.message}`
+                      : "فشل حفظ المنتج",
+                  );
+                  throw error;
                 } finally {
                   setSaving(false);
                 }
               }}
               onDelete={async (id) => {
-                await deleteProduct(id);
-                setMessage("تم حذف المنتج");
+                try {
+                  await deleteProduct(id);
+                  setMessage("تم حذف المنتج");
+                } catch (error) {
+                  console.error("[wanas] deleteProduct failed", error);
+                  setMessage(
+                    error instanceof Error
+                      ? `فشل حذف المنتج: ${error.message}`
+                      : "فشل حذف المنتج",
+                  );
+                }
               }}
             />
           ) : null}
@@ -485,12 +508,30 @@ export function DashboardApp() {
             <CategoriesPanel
               categories={categories}
               onSave={async (category) => {
-                await saveCategory(category);
-                setMessage("تم حفظ التصنيف");
+                try {
+                  await saveCategory(category);
+                  setMessage("تم حفظ التصنيف");
+                } catch (error) {
+                  console.error("[wanas] saveCategory failed", error);
+                  setMessage(
+                    error instanceof Error
+                      ? `فشل حفظ التصنيف: ${error.message}`
+                      : "فشل حفظ التصنيف",
+                  );
+                }
               }}
               onDelete={async (id) => {
-                await deleteCategory(id);
-                setMessage("تم حذف التصنيف");
+                try {
+                  await deleteCategory(id);
+                  setMessage("تم حذف التصنيف");
+                } catch (error) {
+                  console.error("[wanas] deleteCategory failed", error);
+                  setMessage(
+                    error instanceof Error
+                      ? `فشل حذف التصنيف: ${error.message}`
+                      : "فشل حذف التصنيف",
+                  );
+                }
               }}
             />
           ) : null}
@@ -506,6 +547,13 @@ export function DashboardApp() {
                 try {
                   await saveStoreSettings(settings);
                   setMessage("تم حفظ إعدادات المتجر");
+                } catch (error) {
+                  console.error("[wanas] saveStoreSettings failed", error);
+                  setMessage(
+                    error instanceof Error
+                      ? `فشل حفظ الإعدادات: ${error.message}`
+                      : "فشل حفظ الإعدادات",
+                  );
                 } finally {
                   setSaving(false);
                 }
@@ -1164,6 +1212,8 @@ function ProductsPanel({
       <AddButton
         onClick={() => {
           const id = `product-${Date.now().toString(36)}`;
+          setStatusFilter("all");
+          setQuery("");
           void onSave({
             id,
             name: { ar: "منتج جديد", en: "New product" },
@@ -1178,7 +1228,9 @@ function ProductsPanel({
             featured: false,
             createdAt: Date.now(),
             updatedAt: Date.now(),
-          }).then(() => setOpenId(id));
+          })
+            .then(() => setOpenId(id))
+            .catch(() => undefined);
         }}
       >
         إضافة منتج

@@ -1,5 +1,6 @@
 import {
   collection,
+  deleteField,
   doc,
   getDoc,
   getDocs,
@@ -43,16 +44,17 @@ function asCopy(value: unknown, fallback = { ar: "", en: "" }) {
 }
 
 export function parseProduct(id: string, raw: Record<string, unknown>): Product {
+  const compareAt =
+    raw.compareAtPrice === undefined || raw.compareAtPrice === null
+      ? undefined
+      : Number(raw.compareAtPrice) || undefined;
   return {
     id,
     name: asCopy(raw.name),
     slug: String(raw.slug || id),
     description: asCopy(raw.description),
     price: Number(raw.price) || 0,
-    compareAtPrice:
-      raw.compareAtPrice === undefined || raw.compareAtPrice === null
-        ? undefined
-        : Number(raw.compareAtPrice) || undefined,
+    ...(compareAt !== undefined ? { compareAtPrice: compareAt } : {}),
     images: Array.isArray(raw.images)
       ? raw.images.map(String).filter(Boolean)
       : ["/assets/logo.jpeg"],
@@ -365,10 +367,16 @@ export function subscribeProducts(
 }
 
 export async function saveProduct(product: Product) {
-  const { id, ...data } = product;
+  const { id, compareAtPrice, ...data } = product;
+  // Firestore rejects `undefined`. Omit or delete optional fields instead.
   await setDoc(
     doc(getFirebaseDb(), PRODUCTS_COLLECTION, id),
-    { ...data, updatedAt: Date.now() },
+    {
+      ...data,
+      compareAtPrice:
+        compareAtPrice === undefined ? deleteField() : compareAtPrice,
+      updatedAt: Date.now(),
+    },
     { merge: true },
   );
 }
