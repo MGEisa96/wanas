@@ -1,0 +1,438 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Wanas — Full Audit Report</title>
+  <style>
+:root {
+  --bg: #f6f1ea;
+  --card: #ffffff;
+  --ink: #1c1410;
+  --muted: #6b5b52;
+  --line: #e6ddd3;
+  --accent: #8b5a3c;
+  --pass: #1f7a4c;
+  --fail: #b42318;
+  --high: #b42318;
+  --med: #b54708;
+  --low: #175cd3;
+  --fixed: #027a48;
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body {
+  margin: 0;
+  font-family: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
+  background:
+    radial-gradient(1200px 600px at 10% -10%, #fff8f0 0%, transparent 55%),
+    radial-gradient(900px 500px at 100% 0%, #efe4d8 0%, transparent 50%),
+    var(--bg);
+  color: var(--ink);
+  line-height: 1.65;
+}
+a { color: var(--accent); }
+.wrap { max-width: 920px; margin: 0 auto; padding: 2rem 1.25rem 4rem; }
+.nav {
+  position: sticky; top: 0; z-index: 10;
+  backdrop-filter: blur(10px);
+  background: color-mix(in srgb, var(--bg) 85%, white);
+  border-bottom: 1px solid var(--line);
+  margin: -2rem -1.25rem 2rem;
+  padding: 0.85rem 1.25rem;
+  display: flex; flex-wrap: wrap; gap: 0.75rem 1rem; align-items: center;
+}
+.nav a {
+  text-decoration: none; font-size: 0.92rem; font-weight: 700;
+  padding: 0.35rem 0.7rem; border-radius: 999px; border: 1px solid var(--line);
+  background: var(--card);
+}
+.nav a[aria-current="page"] { background: var(--accent); color: #fff; border-color: var(--accent); }
+.brand { font-weight: 800; margin-right: auto; color: var(--ink); text-decoration: none; border: 0; background: none; padding: 0; }
+h1,h2,h3,h4 { line-height: 1.25; letter-spacing: -0.01em; }
+h1 { font-size: clamp(1.8rem, 4vw, 2.4rem); margin: 0 0 0.75rem; }
+h2 { font-size: 1.35rem; margin: 2.2rem 0 0.8rem; padding-top: 0.4rem; border-top: 1px solid var(--line); }
+h3 { font-size: 1.1rem; margin: 1.5rem 0 0.5rem; }
+p { margin: 0.65rem 0; }
+strong { font-weight: 750; }
+hr { border: 0; border-top: 1px solid var(--line); margin: 1.5rem 0; }
+ul, ol { padding-left: 1.3rem; }
+li { margin: 0.28rem 0; }
+code, pre {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.88em;
+}
+code {
+  background: #f0e7dc; padding: 0.12em 0.35em; border-radius: 0.35rem;
+}
+pre {
+  background: #1c1410; color: #f6f1ea; padding: 1rem 1.1rem; border-radius: 0.9rem;
+  overflow-x: auto; line-height: 1.45;
+}
+pre code { background: transparent; color: inherit; padding: 0; }
+.table-wrap { overflow-x: auto; margin: 1rem 0; border: 1px solid var(--line); border-radius: 0.9rem; background: var(--card); }
+table { width: 100%; border-collapse: collapse; font-size: 0.95rem; }
+th, td { text-align: left; padding: 0.7rem 0.85rem; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { background: #faf6f1; font-size: 0.82rem; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); }
+tr:last-child td { border-bottom: 0; }
+.meta { color: var(--muted); font-size: 0.95rem; }
+.badge {
+  display: inline-block; font-size: 0.75rem; font-weight: 800; letter-spacing: 0.03em;
+  padding: 0.15rem 0.5rem; border-radius: 999px; vertical-align: middle;
+}
+.badge.pass { background: #dcfae6; color: var(--pass); }
+.badge.fail { background: #fee4e2; color: var(--fail); }
+.badge.high { background: #fee4e2; color: var(--high); }
+.badge.medium { background: #ffefd6; color: var(--med); }
+.badge.low { background: #e0f2fe; color: var(--low); }
+.badge.fixed { background: #dcfae6; color: var(--fixed); }
+.card {
+  background: var(--card); border: 1px solid var(--line); border-radius: 1rem;
+  padding: 1rem 1.15rem; margin: 1rem 0;
+}
+.score {
+  display: inline-flex; align-items: baseline; gap: 0.35rem;
+  background: var(--card); border: 1px solid var(--line); border-radius: 1rem;
+  padding: 0.75rem 1rem; margin: 0.75rem 0 1.25rem;
+}
+.score b { font-size: 1.6rem; color: var(--accent); }
+.footer { margin-top: 3rem; color: var(--muted); font-size: 0.9rem; }
+@media print {
+  .nav { position: static; background: white; }
+  body { background: white; }
+}
+</style>
+</head>
+<body>
+  <div class="wrap">
+    <nav class="nav"><a class="brand" href="index.html">Wanas Audit</a><a href="EXECUTIVE_SUMMARY.html">Executive Summary</a><a href="FULL_AUDIT_REPORT.html" aria-current="page">Full Report</a><a href="BUGS_AND_ISSUES.html">Bugs & Issues</a></nav>
+    
+    <h1 id="wanas--full-audit-report">Wanas — Full Audit Report</h1>
+<p class="meta"><strong>Project:</strong> ونس (Wanas) — Arabic-first handmade ecommerce  </p>
+<p class="meta"><strong>Audit date:</strong> 14 Dec 2026  </p>
+<p class="meta"><strong>Auditor role:</strong> Architecture + engineering + QA (read-first; no feature changes in this phase)  </p>
+<p class="meta"><strong>Repo path:</strong> <code>/Users/mohamedeisa/Desktop/wanas</code>  </p>
+<p class="meta"><strong>Firebase project:</strong> <code>wanas-47c35</code>  </p>
+<p class="meta"><strong>Companion docs:</strong> <code><a href="EXECUTIVE_SUMMARY.html">EXECUTIVE_SUMMARY.html</a></code>, <code><a href="BUGS_AND_ISSUES.html">BUGS_AND_ISSUES.html</a></code></p>
+<hr>
+<h2 id="1-executive-summary">1. Executive Summary</h2>
+<p>See <code><a href="EXECUTIVE_SUMMARY.html">EXECUTIVE_SUMMARY.html</a></code> for the short version.</p>
+<p class="meta"><strong>Verdict:</strong> Viable MVP storefront + staff dashboard on Next.js and Firebase. Production build and TypeScript pass. Lint fails. Several <strong>confirmed</strong> bugs around API validation, hydration empty states, dashboard staff gating, and non-atomic stock updates. A critical product-save bug (<code>compareAtPrice: undefined</code>) was fixed and verified earlier the same day (commit <code>0ab03aa</code>).</p>
+<hr>
+<h2 id="2-project-architecture-overview">2. Project Architecture Overview</h2>
+<h3 id="21-what-the-product-is">2.1 What the product is</h3>
+<p>A small ecommerce site for handmade goods (candles, gifts, ceramics) with:</p>
+<ul>
+<li>Public shop (home, catalog, product detail, cart, checkout, order thank-you).</li>
+<li>Staff dashboard (orders, products, categories, store settings, users, audit logs, error logs).</li>
+<li>Egypt-focused phone validation, EGP pricing, WhatsApp / COD / Instapay options.</li>
+</ul>
+<h3 id="22-folder-map">2.2 Folder map</h3>
+<div class="table-wrap"><table>
+<thead><tr><th>Path</th><th>Role</th></tr></thead>
+<tbody>
+<tr><td><code>app/</code></td><td>App Router pages + API routes + global CSS / errors</td></tr>
+<tr><td><code>components/shop/</code></td><td>Storefront shell, cards, phone field, nav</td></tr>
+<tr><td><code>components/dashboard/</code></td><td>Admin UI (large <code>DashboardApp.tsx</code> + tabs)</td></tr>
+<tr><td><code>lib/</code></td><td>Firebase, commerce domain, cart/UI providers, auth helpers</td></tr>
+<tr><td><code>public/</code></td><td>Static assets (plus leftover <code>fleet/</code> images)</td></tr>
+<tr><td>Firebase config</td><td><code>firestore.rules</code>, <code>storage.rules</code>, <code>firebase.json</code></td></tr>
+</tbody></table></div>
+<h3 id="23-runtime-architecture">2.3 Runtime architecture</h3>
+<pre><code>┌─────────────────────────────────────────────────────────────┐
+│ Browser (almost all pages are &quot;use client&quot;)                 │
+│  UiProvider → StoreProvider → CartProvider → pages          │
+│       │            │              │                         │
+│       │     Firestore live        localStorage cart         │
+│       │     products/categories/settings                    │
+└───────┼─────────────────────────────────────────────────────┘
+        │
+        ├── POST /api/orders ─────────► placeOrder (Firestore)
+        ├── POST /api/cloudinary/upload ► Cloudinary (staff token)
+        ├── POST|DELETE /api/dashboard/users ► Auth + admins
+        ├── POST /api/errors ─────────► errorLogs
+        └── Dashboard client writes ──► Firestore (rules: staff/owner)</code></pre>
+<h3 id="24-navigation-flows">2.4 Navigation flows</h3>
+<p class="meta"><strong>Storefront:</strong> <code>/</code> → <code>/shop</code> → <code>/product/[slug]</code> → add to cart → <code>/cart</code> → <code>/checkout</code> → <code>/order/[id]</code>  </p>
+<p class="meta"><strong>Dashboard:</strong> <code>/dashboard/login</code> → <code>/dashboard</code> (tabs: overview, orders, products, categories, settings, users, logs, errors)</p>
+<p>No <code>middleware.ts</code>. Auth is client Firebase Auth + Bearer tokens on selected APIs.</p>
+<h3 id="25-data-stores">2.5 Data stores</h3>
+<div class="table-wrap"><table>
+<thead><tr><th>Store</th><th>Data</th></tr></thead>
+<tbody>
+<tr><td>Firestore</td><td>products, categories, orders, config/store, admins, errorLogs, auditLogs</td></tr>
+<tr><td>localStorage</td><td><code>wanas-cart</code>, <code>wanas-theme</code></td></tr>
+<tr><td>sessionStorage</td><td>last order cache; unused <code>dashboardRemoved</code> flag</td></tr>
+<tr><td>Cloudinary</td><td>staff image uploads (folder <code>wanas</code>)</td></tr>
+<tr><td>Firebase Storage</td><td>upload fallback under <code>wanas/uploads/</code></td></tr>
+</tbody></table></div>
+<hr>
+<h2 id="3-module-by-module-audit">3. Module-by-Module Audit</h2>
+<h3 id="31-storefront-pages-apppagetsx-shop-product-cart-checkout-order">3.1 Storefront pages (<code>app/page.tsx</code>, <code>shop</code>, <code>product</code>, <code>cart</code>, <code>checkout</code>, <code>order</code>)</h3>
+<p class="meta"><strong>What it does:</strong> Customer shopping journey.  </p>
+<p class="meta"><strong>Status:</strong> Functional for happy path; hydration UX issues.  </p>
+<p class="meta"><strong>Tests performed:</strong>  </p>
+<ul>
+<li>HTTP 200 on key routes.  </li>
+<li>Browser: home, shop (38 products visible), PDP galaxy-candle, add-to-cart, EN language toggle, cart contents after hydrate.  </li>
+<li>Checkout empty state observed when cart/products not ready.  </li>
+</ul>
+<p class="meta"><strong>Problems:</strong> BUG-002, BUG-011; full paid order not placed (live stock).  </p>
+<p class="meta"><strong>Improvements:</strong> Loading skeletons gated on <code>ready</code>; consider RSC for SEO of product pages.</p>
+<hr>
+<h3 id="32-store-providers-libstoretsx-libcarttsx-libuitsx">3.2 Store providers (<code>lib/store.tsx</code>, <code>lib/cart.tsx</code>, <code>lib/ui.tsx</code>)</h3>
+<p class="meta"><strong>What it does:</strong> Live catalog subscription; cart persistence; lang/theme/RTL.  </p>
+<p class="meta"><strong>Status:</strong> Works; cart <code>ready</code> is internal and unused by pages.  </p>
+<p class="meta"><strong>Tests performed:</strong> Code review + browser hydrate behavior; lint errors on setState-in-effect.  </p>
+<p class="meta"><strong>Problems:</strong> BUG-002, BUG-007.  </p>
+<p class="meta"><strong>Improvements:</strong> <code>useSyncExternalStore</code> for cart; expose readiness; avoid empty initial product flash.</p>
+<hr>
+<h3 id="33-commerce--orders-libcommercets-libcommerce-storets-liborders-apits-appapiorders">3.3 Commerce / orders (<code>lib/commerce.ts</code>, <code>lib/commerce-store.ts</code>, <code>lib/orders-api.ts</code>, <code>app/api/orders</code>)</h3>
+<p class="meta"><strong>What it does:</strong> Types, Firestore CRUD, place order, shipping helpers.  </p>
+<p class="meta"><strong>Status:</strong> Core path works; validation and stock safety incomplete.  </p>
+<p class="meta"><strong>Tests performed:</strong>  </p>
+<ul>
+<li>Invalid phone → 400.  </li>
+<li>Empty body → 500 (BUG-001).  </li>
+<li>Code review of stock decrement.  </li>
+<li>Prior session: product save with <code>deleteField</code> for compareAtPrice — pass.  </li>
+</ul>
+<p class="meta"><strong>Problems:</strong> BUG-001, BUG-004, FIXED-001.  </p>
+<p class="meta"><strong>Improvements:</strong> Admin SDK + transactions; stricter input schema (Zod).</p>
+<hr>
+<h3 id="34-dashboard-componentsdashboard-appdashboard">3.4 Dashboard (<code>components/dashboard/<em></code>, <code>app/dashboard/</em></code>)</h3>
+<p class="meta"><strong>What it does:</strong> Staff operations for catalog and orders.  </p>
+<p class="meta"><strong>Status:</strong> Usable for owner/staff; oversized file; weak UI auth gate.  </p>
+<p><strong>Tests performed (same day, authenticated):</strong>  </p>
+<ul>
+<li>Login as owner.  </li>
+<li>Add product → Firestore draft created.  </li>
+<li>Edit name/price → save toast + Firestore update.  </li>
+<li>Status toggle on existing product works after FIXED-001.  </li>
+</ul>
+<p class="meta"><strong>Problems:</strong> BUG-003, BUG-007, BUG-010; POT-004 (bottom nav click intercept).  </p>
+<p class="meta"><strong>Improvements:</strong> Split tabs into modules; enforce staff; Playwright smoke.</p>
+<hr>
+<h3 id="35-auth-libauth-serverts-libadminsts-libownerts-users-api">3.5 Auth (<code>lib/auth-server.ts</code>, <code>lib/admins.ts</code>, <code>lib/owner.ts</code>, users API)</h3>
+<p class="meta"><strong>What it does:</strong> ID token verify for APIs; admin roster; owner email check.  </p>
+<p class="meta"><strong>Status:</strong> API staff checks exist; UI incomplete.  </p>
+<p class="meta"><strong>Tests performed:</strong> Cloudinary upload without auth → 401. Code review of users DELETE.  </p>
+<p class="meta"><strong>Problems:</strong> BUG-003, BUG-006, BUG-010.  </p>
+<hr>
+<h3 id="36-media-appapicloudinaryupload-imagefield-multiimagefield-media-uploadts">3.6 Media (<code>app/api/cloudinary/upload</code>, <code>ImageField</code>, <code>MultiImageField</code>, <code>media-upload.ts</code>)</h3>
+<p class="meta"><strong>What it does:</strong> Authenticated Cloudinary upload; Storage fallback.  </p>
+<p class="meta"><strong>Status:</strong> Upload API correctly rejects anonymous. Storage rules too loose.  </p>
+<p class="meta"><strong>Tests performed:</strong> Unauthenticated POST → 401. Rules review.  </p>
+<p class="meta"><strong>Problems:</strong> BUG-005; unused <code>next-cloudinary</code> dependency.</p>
+<hr>
+<h3 id="37-observability-errortracker-error-log-audit-errorslogs-tabs-instrumentation">3.7 Observability (<code>ErrorTracker</code>, <code>error-log</code>, <code>audit</code>, Errors/Logs tabs, instrumentation)</h3>
+<p class="meta"><strong>What it does:</strong> Client/server error ingest; owner audit trail.  </p>
+<p class="meta"><strong>Status:</strong> Useful for a small team; public write surface.  </p>
+<p class="meta"><strong>Tests performed:</strong> POST <code>/api/errors</code> → 200. Historical <code>errorLogs</code> used to diagnose FIXED-001.  </p>
+<p class="meta"><strong>Problems:</strong> BUG-009.</p>
+<hr>
+<h3 id="38-security-rules-firestorerules-storagerules">3.8 Security rules (<code>firestore.rules</code>, <code>storage.rules</code>)</h3>
+<p class="meta"><strong>What it does:</strong> Public catalog read; staff writes; constrained stock decrement; order create validation.  </p>
+<p class="meta"><strong>Status:</strong> Thoughtful for an MVP; a few intentional openings are risky.  </p>
+<p class="meta"><strong>Tests performed:</strong> Unauthenticated product list OK; unauthenticated product create denied; deployed rules match repo (via Firebase MCP).  </p>
+<p class="meta"><strong>Problems:</strong> BUG-005, BUG-008.</p>
+<hr>
+<h3 id="39-build--tooling">3.9 Build / tooling</h3>
+<p class="meta"><strong>Scripts:</strong> <code>dev</code>, <code>build</code>, <code>start</code>, <code>lint</code> only.  </p>
+<p class="meta"><strong>Tests performed:</strong> <code>tsc</code> pass; <code>next build</code> pass; <code>eslint</code> fail.  </p>
+<p class="meta"><strong>Problems:</strong> BUG-007; no test script; no CI config found in repo root.</p>
+<hr>
+<h2 id="4-issues--bugs">4. Issues &amp; Bugs</h2>
+<p>Full write-ups: <strong><code><a href="BUGS_AND_ISSUES.html">BUGS_AND_ISSUES.html</a></code></strong>.</p>
+<p>Summary table:</p>
+<div class="table-wrap"><table>
+<thead><tr><th>ID</th><th>Severity</th><th>Category</th><th>Confirmed?</th></tr></thead>
+<tbody>
+<tr><td>BUG-001</td><td><span class="badge high">High</span></td><td>Functional</td><td>Yes (curl)</td></tr>
+<tr><td>BUG-002</td><td><span class="badge high">High</span></td><td>UI/Functional</td><td>Yes (browser)</td></tr>
+<tr><td>BUG-003</td><td><span class="badge high">High</span></td><td>Security</td><td>Yes (code)</td></tr>
+<tr><td>BUG-004</td><td><span class="badge high">High</span></td><td>Architecture</td><td>Yes (code)</td></tr>
+<tr><td>BUG-005</td><td><span class="badge medium">Medium</span></td><td>Security</td><td>Yes (rules)</td></tr>
+<tr><td>BUG-006</td><td><span class="badge medium">Medium</span></td><td>Security</td><td>Yes (code)</td></tr>
+<tr><td>BUG-007</td><td><span class="badge medium">Medium</span></td><td>Quality</td><td>Yes (eslint)</td></tr>
+<tr><td>BUG-008</td><td><span class="badge medium">Medium</span></td><td>Security</td><td>Yes (rules)</td></tr>
+<tr><td>BUG-009</td><td><span class="badge low">Low–Med</span></td><td>Security</td><td>Yes (curl)</td></tr>
+<tr><td>BUG-010</td><td><span class="badge medium">Medium</span></td><td>Functional</td><td>Yes (code)</td></tr>
+<tr><td>BUG-011</td><td><span class="badge low">Low</span></td><td>UI</td><td>Yes (browser)</td></tr>
+<tr><td>FIXED-001</td><td>—</td><td>Functional</td><td>Fixed + verified</td></tr>
+</tbody></table></div>
+<hr>
+<h2 id="5-test-results">5. Test Results</h2>
+<h3 id="51-automated--cli-executed">5.1 Automated / CLI (executed)</h3>
+<div class="table-wrap"><table>
+<thead><tr><th>Check</th><th>Command</th><th>Result</th></tr></thead>
+<tbody>
+<tr><td>TypeScript</td><td><code>npx tsc --noEmit</code></td><td><span class="badge pass">Pass</span></td></tr>
+<tr><td>ESLint</td><td><code>npx eslint .</code></td><td><strong><span class="badge fail">Fail</span></strong> — 8 errors, 2 warnings</td></tr>
+<tr><td>Production build</td><td><code>npm run build</code></td><td><strong>Pass</strong> — 14 routes generated</td></tr>
+<tr><td>Unit tests</td><td>—</td><td><strong>Blocked</strong> — no test framework</td></tr>
+<tr><td>Integration tests</td><td>—</td><td><strong>Blocked</strong> — none</td></tr>
+<tr><td>E2E suite</td><td>—</td><td><strong>Blocked</strong> — none</td></tr>
+</tbody></table></div>
+<h3 id="52-http-smoke-executed-against-localhost3000">5.2 HTTP smoke (executed against <code>localhost:3000</code>)</h3>
+<div class="table-wrap"><table>
+<thead><tr><th>Request</th><th>Result</th></tr></thead>
+<tbody>
+<tr><td>GET <code>/</code> <code>/shop</code> <code>/cart</code> <code>/checkout</code> <code>/product/galaxy-candle</code> <code>/dashboard/login</code></td><td>200</td></tr>
+<tr><td>POST <code>/api/orders</code> <code>{}</code></td><td><strong>500</strong> (BUG-001)</td></tr>
+<tr><td>POST <code>/api/orders</code> invalid phone</td><td><strong>400</strong> <code>invalid_phone</code></td></tr>
+<tr><td>GET <code>/api/analytics/geo</code></td><td>200</td></tr>
+<tr><td>GET <code>/api/assets</code></td><td>200</td></tr>
+<tr><td>POST <code>/api/cloudinary/upload</code> (no auth)</td><td><strong>401</strong></td></tr>
+<tr><td>POST <code>/api/errors</code></td><td>200</td></tr>
+</tbody></table></div>
+<h3 id="53-browser-journeys-executed">5.3 Browser journeys (executed)</h3>
+<div class="table-wrap"><table>
+<thead><tr><th>Journey</th><th>Result</th></tr></thead>
+<tbody>
+<tr><td>Home loads hero + categories</td><td>Pass (featured empty flash = BUG-011)</td></tr>
+<tr><td>Shop lists ~38 products</td><td><span class="badge pass">Pass</span></td></tr>
+<tr><td>Open PDP <code>galaxy-candle</code></td><td>Pass after hydrate; initial not-found = BUG-002</td></tr>
+<tr><td>Add to cart → badge 1</td><td><span class="badge pass">Pass</span></td></tr>
+<tr><td>Cart shows line after hydrate</td><td>Pass (transient empty = BUG-002)</td></tr>
+<tr><td>Switch AR → EN</td><td><span class="badge pass">Pass</span></td></tr>
+<tr><td>Dashboard login + add/edit product</td><td>Pass (prior session; FIXED-001)</td></tr>
+</tbody></table></div>
+<h3 id="54-intentionally-not-executed">5.4 Intentionally not executed</h3>
+<div class="table-wrap"><table>
+<thead><tr><th>Area</th><th>Reason</th></tr></thead>
+<tbody>
+<tr><td>Live successful checkout (stock decrement)</td><td>Would mutate production Firestore inventory/orders</td></tr>
+<tr><td>Cloudinary real upload</td><td>Needs multipart + staff session; API auth checked only</td></tr>
+<tr><td>Mobile real devices / Lighthouse</td><td>Tools not run this session</td></tr>
+<tr><td>Load / soak / memory profiling</td><td>Not instrumented</td></tr>
+<tr><td>Non-owner staff account negative auth</td><td>Would require creating throwaway Auth users</td></tr>
+</tbody></table></div>
+<h3 id="55-untested-areas">5.5 Untested areas</h3>
+<ul>
+<li>Instapay / WhatsApp checkout branches end-to-end  </li>
+<li>Category CRUD UI  </li>
+<li>Image reorder / multi-upload UI  </li>
+<li>Audit log retention UI  </li>
+<li>Dark theme visual completeness  </li>
+<li>SEO metadata / social previews  </li>
+<li>Accessibility (keyboard/screen reader) beyond spot checks  </li>
+</ul>
+<p><strong>Do not invent coverage %.</strong> There is no formal suite; this audit is exploratory + smoke.</p>
+<hr>
+<h2 id="6-technical-debt">6. Technical Debt</h2>
+<div class="table-wrap"><table>
+<thead><tr><th>Debt</th><th>Impact</th><th>Priority</th></tr></thead>
+<tbody>
+<tr><td><code>DashboardApp.tsx</code> monolith (~1745 LOC)</td><td>Slow reviews, hard testing</td><td>P1</td></tr>
+<tr><td>No automated tests</td><td>Regressions like FIXED-001 recur</td><td>P0/P1</td></tr>
+<tr><td>Client Firebase on server for orders</td><td>Weak transactional control</td><td>P0</td></tr>
+<tr><td>Unused <code>next-cloudinary</code>, <code>/api/assets</code>, <code>public/fleet</code></td><td>Noise, confusion</td><td>P3</td></tr>
+<tr><td>Rules for unused collections</td><td>Misleading security surface</td><td>P3</td></tr>
+<tr><td>Dual i18n helpers (<code>pickCopy</code> vs <code>ui.pick</code>)</td><td>Drift</td><td>P3</td></tr>
+<tr><td>Empty <code>firestore.indexes.json</code></td><td>Fine now; fragile later</td><td>P3</td></tr>
+<tr><td>Hardcoded owner email</td><td>Ops friction</td><td>P2</td></tr>
+</tbody></table></div>
+<hr>
+<h2 id="7-recommended-improvements">7. Recommended Improvements</h2>
+<h3 id="architecture">Architecture</h3>
+<ul>
+<li>Introduce Firebase Admin SDK for order placement and admin user lifecycle.  </li>
+<li>Split dashboard into route segments or tab modules.  </li>
+<li>Add Next.js middleware or server session for dashboard.</li>
+</ul>
+<h3 id="performance">Performance</h3>
+<ul>
+<li>Prefer server-fetched product pages for PDP SEO and less empty flash.  </li>
+<li>Review Unsplash remote images vs self-hosted Cloudinary.  </li>
+<li>Remove unused dependency <code>next-cloudinary</code>.</li>
+</ul>
+<h3 id="security">Security</h3>
+<ul>
+<li>Staff-only storage rules.  </li>
+<li>Close or token-gate order <code>get</code>.  </li>
+<li>Harden <code>/api/errors</code>.  </li>
+<li>Env-only Firebase config in production.</li>
+</ul>
+<h3 id="ux">UX</h3>
+<ul>
+<li>Skeletons for store/cart ready states.  </li>
+<li>Dashboard mobile: ensure primary actions clear the bottom nav (POT-004).  </li>
+<li>Surface Firestore permission errors (partially done for products).</li>
+</ul>
+<h3 id="quality">Quality</h3>
+<ul>
+<li>Make <code>npm run lint</code> pass in CI.  </li>
+<li>Add Playwright: shop → cart; dashboard login → add product.  </li>
+<li>Optional Zod schemas on API bodies.</li>
+</ul>
+<p>Avoid large refactors unrelated to P0/P1.</p>
+<hr>
+<h2 id="8-prioritized-action-plan">8. Prioritized Action Plan</h2>
+<h3 id="p0--fix-immediately">P0 — Fix immediately</h3>
+<div class="table-wrap"><table>
+<thead><tr><th>Task</th><th>Complexity</th><th>Depends on</th><th>Benefit</th></tr></thead>
+<tbody>
+<tr><td>Harden <code>/api/orders</code> input validation (BUG-001)</td><td>Small</td><td>—</td><td>Stop 500s / info leaks</td></tr>
+<tr><td>Enforce staff on dashboard + wire removed flow (BUG-003)</td><td><span class="badge medium">Medium</span></td><td>Auth understanding</td><td>Real access control in UI</td></tr>
+<tr><td>Transactional stock + order write (BUG-004)</td><td>Large</td><td>Admin SDK or rules redesign</td><td>Prevent oversell</td></tr>
+</tbody></table></div>
+<h3 id="p1--high-priority">P1 — High priority</h3>
+<div class="table-wrap"><table>
+<thead><tr><th>Task</th><th>Complexity</th><th>Depends on</th><th>Benefit</th></tr></thead>
+<tbody>
+<tr><td>Hydration-safe empty/not-found states (BUG-002, BUG-011)</td><td><span class="badge medium">Medium</span></td><td>store/cart <code>ready</code></td><td>Trustworthy UX</td></tr>
+<tr><td>Tighten storage rules (BUG-005)</td><td>Small</td><td>Deploy pipeline</td><td>Stop upload abuse</td></tr>
+<tr><td>Fix ESLint errors (BUG-007)</td><td><span class="badge medium">Medium</span></td><td>—</td><td>CI quality gate</td></tr>
+<tr><td>Tokenize order reads (BUG-008)</td><td><span class="badge medium">Medium</span></td><td>Checkout UX redesign</td><td>Customer privacy</td></tr>
+<tr><td>Delete/disable Auth on admin remove (BUG-010)</td><td><span class="badge medium">Medium</span></td><td>Admin SDK</td><td>Real revocation</td></tr>
+<tr><td>Minimal Playwright smoke</td><td><span class="badge medium">Medium</span></td><td>Stable selectors</td><td>Catch regressions</td></tr>
+</tbody></table></div>
+<h3 id="p2--medium">P2 — Medium</h3>
+<div class="table-wrap"><table>
+<thead><tr><th>Task</th><th>Complexity</th><th>Benefit</th></tr></thead>
+<tbody>
+<tr><td>Env-only config / owner email (BUG-006)</td><td>Small</td><td>Safer deploys</td></tr>
+<tr><td>Rate-limit / origin-check errors API (BUG-009)</td><td>Small</td><td>Less spam</td></tr>
+<tr><td>Split DashboardApp</td><td>Large</td><td>Maintainability</td></tr>
+</tbody></table></div>
+<h3 id="p3--low">P3 — Low</h3>
+<div class="table-wrap"><table>
+<thead><tr><th>Task</th><th>Complexity</th><th>Benefit</th></tr></thead>
+<tbody>
+<tr><td>Remove unused deps/assets/rules leftovers</td><td>Small</td><td>Clarity</td></tr>
+<tr><td>Lighthouse + a11y pass</td><td><span class="badge medium">Medium</span></td><td>Polish</td></tr>
+<tr><td>Compound indexes when queries grow</td><td>Small</td><td>Scale readiness</td></tr>
+</tbody></table></div>
+<hr>
+<h2 id="9-final-project-health-assessment">9. Final Project Health Assessment</h2>
+<p class="meta"><strong>Score (evidence-based, qualitative):</strong> <strong>6.5 / 10</strong> for an early production handmade shop.</p>
+<p class="meta"><strong>Why not lower:</strong> Builds cleanly; domain model is understandable; Firestore rules show real thought; shop and dashboard happy paths work when authenticated and hydrated; recent product-save bug was fixed properly.</p>
+<p class="meta"><strong>Why not higher:</strong> No tests; lint failing; checkout stock safety and dashboard UI auth are material risks; hydration empty states look like product bugs to users; several public read/write surfaces need tightening.</p>
+<p><strong>Biggest risks to address first</strong></p>
+<ol>
+<li>BUG-004 — inventory integrity under concurrent orders.  </li>
+<li>BUG-003 — dashboard access model.  </li>
+<li>BUG-001 / BUG-002 — API + UX correctness that customers hit immediately.</li>
+</ol>
+<p class="meta"><strong>Next step after this report:</strong> Start P0 from <code><a href="BUGS_AND_ISSUES.html">BUGS_AND_ISSUES.html</a></code> (do not mix drive-by refactors). Ask explicitly before implementing fixes if you want a controlled fix PR sequence.</p>
+<hr>
+<h2 id="appendix-a--environment-used-for-this-audit">Appendix A — Environment used for this audit</h2>
+<ul>
+<li>Local <code>next dev</code> on <code>localhost:3000</code> with <code>.env.local</code>  </li>
+<li>Firebase project <code>wanas-47c35</code> (live data reads for products/admins/errorLogs)  </li>
+<li>Browser automation against storefront + (earlier) dashboard  </li>
+<li>No production Vercel deploy verification in this pass  </li>
+</ul>
+<h2 id="appendix-b--key-commits-observed">Appendix B — Key commits observed</h2>
+<ul>
+<li><code>47d153e</code> Initial commit  </li>
+<li><code>bffb294</code> Dashboard orders UX  </li>
+<li><code>0ab03aa</code> Product save undefined-field fix + dashboard error feedback  </li>
+</ul>
+<h2 id="appendix-c--honesty-statement">Appendix C — Honesty statement</h2>
+<p>Every “Pass/Fail” above is tied to a command or browser action run during this audit. Areas not executed are listed as blocked or untested. No coverage percentages were invented.</p>
+    <p class="footer">Generated from PROJECT_AUDIT markdown · 14 Dec 2026 · Open in any browser</p>
+  </div>
+</body>
+</html>

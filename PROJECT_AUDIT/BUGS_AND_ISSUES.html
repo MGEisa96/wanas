@@ -1,0 +1,329 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Wanas — Bugs &amp; Issues</title>
+  <style>
+:root {
+  --bg: #f6f1ea;
+  --card: #ffffff;
+  --ink: #1c1410;
+  --muted: #6b5b52;
+  --line: #e6ddd3;
+  --accent: #8b5a3c;
+  --pass: #1f7a4c;
+  --fail: #b42318;
+  --high: #b42318;
+  --med: #b54708;
+  --low: #175cd3;
+  --fixed: #027a48;
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body {
+  margin: 0;
+  font-family: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
+  background:
+    radial-gradient(1200px 600px at 10% -10%, #fff8f0 0%, transparent 55%),
+    radial-gradient(900px 500px at 100% 0%, #efe4d8 0%, transparent 50%),
+    var(--bg);
+  color: var(--ink);
+  line-height: 1.65;
+}
+a { color: var(--accent); }
+.wrap { max-width: 920px; margin: 0 auto; padding: 2rem 1.25rem 4rem; }
+.nav {
+  position: sticky; top: 0; z-index: 10;
+  backdrop-filter: blur(10px);
+  background: color-mix(in srgb, var(--bg) 85%, white);
+  border-bottom: 1px solid var(--line);
+  margin: -2rem -1.25rem 2rem;
+  padding: 0.85rem 1.25rem;
+  display: flex; flex-wrap: wrap; gap: 0.75rem 1rem; align-items: center;
+}
+.nav a {
+  text-decoration: none; font-size: 0.92rem; font-weight: 700;
+  padding: 0.35rem 0.7rem; border-radius: 999px; border: 1px solid var(--line);
+  background: var(--card);
+}
+.nav a[aria-current="page"] { background: var(--accent); color: #fff; border-color: var(--accent); }
+.brand { font-weight: 800; margin-right: auto; color: var(--ink); text-decoration: none; border: 0; background: none; padding: 0; }
+h1,h2,h3,h4 { line-height: 1.25; letter-spacing: -0.01em; }
+h1 { font-size: clamp(1.8rem, 4vw, 2.4rem); margin: 0 0 0.75rem; }
+h2 { font-size: 1.35rem; margin: 2.2rem 0 0.8rem; padding-top: 0.4rem; border-top: 1px solid var(--line); }
+h3 { font-size: 1.1rem; margin: 1.5rem 0 0.5rem; }
+p { margin: 0.65rem 0; }
+strong { font-weight: 750; }
+hr { border: 0; border-top: 1px solid var(--line); margin: 1.5rem 0; }
+ul, ol { padding-left: 1.3rem; }
+li { margin: 0.28rem 0; }
+code, pre {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.88em;
+}
+code {
+  background: #f0e7dc; padding: 0.12em 0.35em; border-radius: 0.35rem;
+}
+pre {
+  background: #1c1410; color: #f6f1ea; padding: 1rem 1.1rem; border-radius: 0.9rem;
+  overflow-x: auto; line-height: 1.45;
+}
+pre code { background: transparent; color: inherit; padding: 0; }
+.table-wrap { overflow-x: auto; margin: 1rem 0; border: 1px solid var(--line); border-radius: 0.9rem; background: var(--card); }
+table { width: 100%; border-collapse: collapse; font-size: 0.95rem; }
+th, td { text-align: left; padding: 0.7rem 0.85rem; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { background: #faf6f1; font-size: 0.82rem; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); }
+tr:last-child td { border-bottom: 0; }
+.meta { color: var(--muted); font-size: 0.95rem; }
+.badge {
+  display: inline-block; font-size: 0.75rem; font-weight: 800; letter-spacing: 0.03em;
+  padding: 0.15rem 0.5rem; border-radius: 999px; vertical-align: middle;
+}
+.badge.pass { background: #dcfae6; color: var(--pass); }
+.badge.fail { background: #fee4e2; color: var(--fail); }
+.badge.high { background: #fee4e2; color: var(--high); }
+.badge.medium { background: #ffefd6; color: var(--med); }
+.badge.low { background: #e0f2fe; color: var(--low); }
+.badge.fixed { background: #dcfae6; color: var(--fixed); }
+.card {
+  background: var(--card); border: 1px solid var(--line); border-radius: 1rem;
+  padding: 1rem 1.15rem; margin: 1rem 0;
+}
+.score {
+  display: inline-flex; align-items: baseline; gap: 0.35rem;
+  background: var(--card); border: 1px solid var(--line); border-radius: 1rem;
+  padding: 0.75rem 1rem; margin: 0.75rem 0 1.25rem;
+}
+.score b { font-size: 1.6rem; color: var(--accent); }
+.footer { margin-top: 3rem; color: var(--muted); font-size: 0.9rem; }
+@media print {
+  .nav { position: static; background: white; }
+  body { background: white; }
+}
+</style>
+</head>
+<body>
+  <div class="wrap">
+    <nav class="nav"><a class="brand" href="index.html">Wanas Audit</a><a href="EXECUTIVE_SUMMARY.html">Executive Summary</a><a href="FULL_AUDIT_REPORT.html">Full Report</a><a href="BUGS_AND_ISSUES.html" aria-current="page">Bugs & Issues</a></nav>
+    
+    <h1 id="wanas--bugs--issues">Wanas — Bugs &amp; Issues</h1>
+<p class="meta"><strong>Date:</strong> 14 Dec 2026  </p>
+<p class="meta"><strong>Legend:</strong> Confirmed = reproduced or proven in code + evidence this audit. Potential = likely from code review, not fully reproduced.  </p>
+<p>Severity: Critical / High / Medium / Low.</p>
+<hr>
+<h2 id="bug-001">BUG-001</h2>
+<p class="meta"><strong>Title:</strong> Empty <code>/api/orders</code> body returns HTTP 500 instead of 400  </p>
+<p class="meta"><strong>Severity:</strong> High  </p>
+<p class="meta"><strong>Category:</strong> Functional / Security  </p>
+<p class="meta"><strong>Location:</strong> <code>app/api/orders/route.ts</code> · <code>lib/orders-api.ts</code> (<code>placeOrder</code>)  </p>
+<p class="meta"><strong>Problem:</strong> <code>POST /api/orders</code> with <code>{}</code> throws while reading <code>input.customer.name</code> before validation.  </p>
+<p class="meta"><strong>Impact:</strong> Clients and scanners get a 500 and a raw JS message (<code>Cannot read properties of undefined (reading &#x27;name&#x27;)</code>) instead of a clean validation error.  </p>
+<p class="meta"><strong>Root Cause:</strong> Route casts JSON to <code>PlaceOrderInput</code> and calls <code>placeOrder</code> without guarding missing <code>customer</code> / <code>items</code>.  </p>
+<p class="meta"><strong>Evidence:</strong> Executed  </p>
+<p><code>curl -X POST /api/orders -d &#x27;{}&#x27;</code> → <strong>500</strong> <code>{&quot;error&quot;:&quot;Cannot read properties of undefined (reading &#x27;name&#x27;)&quot;}</code>.  </p>
+<p>Valid invalid-phone payload → <strong>400</strong> <code>invalid_phone</code> (works).  </p>
+<p class="meta"><strong>Proposed Solution:</strong> Validate shape before use; map missing fields to <code>invalid_name</code> / <code>empty_cart</code>; never return raw exception text for expected bad input.  </p>
+<p class="meta"><strong>Implementation Steps:</strong>  </p>
+<ol>
+<li>At start of <code>placeOrder</code>, if <code>!input?.customer</code> or <code>!Array.isArray(input.items)</code>, throw typed codes.  </li>
+<li>Optionally wrap <code>request.json()</code> parse failures as 400.  </li>
+<li>Keep 500 only for unexpected failures.  </li>
+</ol>
+<p class="meta"><strong>Testing Strategy:</strong> Curl <code>{}</code>, <code>{items:[]}</code>, missing phone; expect 400 with stable codes. Never 500.</p>
+<hr>
+<h2 id="bug-002">BUG-002</h2>
+<p class="meta"><strong>Title:</strong> Product and cart screens flash “not found” / empty while data is still loading  </p>
+<p class="meta"><strong>Severity:</strong> High  </p>
+<p class="meta"><strong>Category:</strong> Functional / UI  </p>
+<p class="meta"><strong>Location:</strong>  </p>
+<ul>
+<li><code>app/product/[slug]/page.tsx</code> (early return when <code>!product</code>)  </li>
+<li><code>app/cart/page.tsx</code> (rows require <code>products.find</code>)  </li>
+<li><code>app/checkout/page.tsx</code> (empty-cart gate)  </li>
+<li><code>lib/store.tsx</code> (products start as <code>[]</code>)  </li>
+<li><code>lib/cart.tsx</code> (<code>ready</code> not exposed to pages)  </li>
+</ul>
+<p class="meta"><strong>Problem:</strong> Store products start empty; cart lines hydrate async. Pages treat “not loaded yet” as “does not exist / empty”.  </p>
+<p class="meta"><strong>Impact:</strong> Users briefly (or longer on slow networks) see <strong>المنتج غير موجود</strong> or <strong>السلة فاضية</strong> while the nav badge already shows a count. Confusing and looks broken.  </p>
+<p class="meta"><strong>Root Cause:</strong> No loading gate on <code>store.ready</code> / cart hydration before empty states.  </p>
+<p class="meta"><strong>Evidence:</strong> Browser — <code>/product/galaxy-candle</code> first paint = “المنتج غير موجود”, later = product OK. Cart badge “1” while page still said empty until products resolved.  </p>
+<p class="meta"><strong>Proposed Solution:</strong> If <code>!ready</code>, show skeleton; only show not-found/empty after ready. Expose cart <code>ready</code> from <code>CartProvider</code>.  </p>
+<p class="meta"><strong>Implementation Steps:</strong>  </p>
+<ol>
+<li>Export <code>ready</code> from cart context.  </li>
+<li>Product page: if <code>!store.ready</code> → skeleton; else if <code>!product</code> → not found.  </li>
+<li>Cart/checkout: wait for cart + store ready before empty UI.  </li>
+</ol>
+<p class="meta"><strong>Testing Strategy:</strong> Throttle network; hard refresh PDP/cart; assert skeleton then content, never false empty.</p>
+<hr>
+<h2 id="bug-003">BUG-003</h2>
+<p class="meta"><strong>Title:</strong> Dashboard does not enforce staff membership in the UI  </p>
+<p class="meta"><strong>Severity:</strong> High  </p>
+<p class="meta"><strong>Category:</strong> Security / Functional  </p>
+<p class="meta"><strong>Location:</strong>  </p>
+<ul>
+<li><code>components/dashboard/DashboardApp.tsx</code> (<code>onAuthStateChanged</code>, <code>touchCurrentAdmin</code> ignored)  </li>
+<li><code>lib/admins.ts</code> (<code>touchCurrentAdmin</code> returns <code>&quot;removed&quot;</code>)  </li>
+<li><code>app/dashboard/login/page.tsx</code> (reads <code>sessionStorage.dashboardRemoved</code> but nothing writes it)  </li>
+</ul>
+<p class="meta"><strong>Problem:</strong> Any Firebase Auth user who can sign in is shown the dashboard shell. Staff check return value is discarded. Removed-admin messaging is dead code.  </p>
+<p class="meta"><strong>Impact:</strong> Non-staff accounts see a broken/partial dashboard (Firestore denies writes). Owner/staff removal does not cleanly kick users out of the UI.  </p>
+<p class="meta"><strong>Root Cause:</strong> Incomplete implementation of presence/removal flow.  </p>
+<p class="meta"><strong>Evidence:</strong> Code review — <code>void touchCurrentAdmin(...)</code>; no writer for <code>dashboardRemoved</code>. Rules still protect data, but UI gate is weak.  </p>
+<p class="meta"><strong>Proposed Solution:</strong> Await <code>touchCurrentAdmin</code>; on <code>&quot;removed&quot;</code>, sign out, set <code>sessionStorage.dashboardRemoved</code>, redirect to login. Optionally require custom claims.  </p>
+<p class="meta"><strong>Implementation Steps:</strong>  </p>
+<ol>
+<li>Handle <code>&quot;removed&quot;</code> in <code>DashboardApp</code> auth effect.  </li>
+<li>Subscribe to <code>admins/{uid}</code> and kick if doc disappears.  </li>
+<li>Keep Firestore rules as the source of truth.  </li>
+</ol>
+<p class="meta"><strong>Testing Strategy:</strong> Create Auth user without admin doc; confirm login redirects with message. Remove admin while session open; confirm kick.</p>
+<hr>
+<h2 id="bug-004">BUG-004</h2>
+<p class="meta"><strong>Title:</strong> Checkout stock decrement is not transactional  </p>
+<p class="meta"><strong>Severity:</strong> High  </p>
+<p class="meta"><strong>Category:</strong> Functional / Architecture  </p>
+<p class="meta"><strong>Location:</strong> <code>lib/orders-api.ts</code> (<code>placeOrder</code> — <code>setDoc</code> order then separate stock <code>setDoc</code>s)  </p>
+<p class="meta"><strong>Problem:</strong> Order is written first. Stock updates run afterward in <code>Promise.all</code>. Failures are only <code>console.error</code>; order still returns success. Updates are not conditional on current stock (TOCTOU).  </p>
+<p class="meta"><strong>Impact:</strong> Overselling under concurrency; orders without stock movement; hard-to-reconcile inventory.  </p>
+<p class="meta"><strong>Root Cause:</strong> Client SDK path + no Firestore transaction / Admin SDK.  </p>
+<p class="meta"><strong>Evidence:</strong> Code path at lines ~174–198; catch logs “order saved but stock decrement failed”.  </p>
+<p class="meta"><strong>Proposed Solution:</strong> Use a transaction (or Cloud Function with Admin SDK): re-read stock, abort if insufficient, write order + stock together.  </p>
+<p class="meta"><strong>Implementation Steps:</strong>  </p>
+<ol>
+<li>Introduce Admin SDK or <code>runTransaction</code> with privileged rules path.  </li>
+<li>Fail the whole request if stock cannot be reserved.  </li>
+<li>Add idempotency key later if retries matter.  </li>
+</ol>
+<p class="meta"><strong>Testing Strategy:</strong> Integration test with two parallel orders for stock=1; one must fail. Simulate stock write failure → client must not get success.</p>
+<hr>
+<h2 id="bug-005">BUG-005</h2>
+<p class="meta"><strong>Title:</strong> Firebase Storage allows any authenticated user to upload under <code>wanas/**</code>  </p>
+<p class="meta"><strong>Severity:</strong> Medium  </p>
+<p class="meta"><strong>Category:</strong> Security  </p>
+<p class="meta"><strong>Location:</strong> <code>storage.rules</code>  </p>
+<p class="meta"><strong>Problem:</strong> <code>allow write: if request.auth != null</code> (+ size/type checks). Not limited to staff/admins.  </p>
+<p class="meta"><strong>Impact:</strong> Any Auth account (including a non-staff user who somehow signed up) can upload images and incur cost / abuse storage.  </p>
+<p class="meta"><strong>Root Cause:</strong> Rules mirror “logged in” instead of <code>admins/{uid}</code> / owner.  </p>
+<p class="meta"><strong>Evidence:</strong> Rules file contents.  </p>
+<p class="meta"><strong>Proposed Solution:</strong> Require staff the same way Firestore <code>canEditDashboard</code> does (custom claim or <code>firestore.get</code> admins doc).  </p>
+<p class="meta"><strong>Implementation Steps:</strong> Update <code>storage.rules</code>; deploy; verify upload API + dashboard still work; reject anonymous/random Auth.  </p>
+<p class="meta"><strong>Testing Strategy:</strong> Token without admin → Storage write denied; staff token → allowed.</p>
+<hr>
+<h2 id="bug-006">BUG-006</h2>
+<p class="meta"><strong>Title:</strong> Owner email and Firebase web config hardcoded in source  </p>
+<p class="meta"><strong>Severity:</strong> Medium  </p>
+<p class="meta"><strong>Category:</strong> Security / Maintainability  </p>
+<p class="meta"><strong>Location:</strong> <code>lib/owner.ts</code>, <code>firestore.rules</code>, <code>lib/firebase-config.ts</code>  </p>
+<p class="meta"><strong>Problem:</strong> Owner identity is a string literal in multiple places. Firebase API key / project IDs have committed fallbacks.  </p>
+<p class="meta"><strong>Impact:</strong> Fork/deploy mistakes; harder to rotate ownership; public web API keys are expected to be public but committing fallbacks couples repo to one project.  </p>
+<p class="meta"><strong>Root Cause:</strong> Convenience bootstrap for a single-owner shop.  </p>
+<p class="meta"><strong>Evidence:</strong> File contents.  </p>
+<p class="meta"><strong>Proposed Solution:</strong> <code>OWNER_EMAIL</code> / project config from env only; document required vars; fail fast if missing in production.  </p>
+<p class="meta"><strong>Implementation Steps:</strong> Remove fallbacks in production builds; single source for owner email used by rules deploy docs.  </p>
+<p class="meta"><strong>Testing Strategy:</strong> Build without env in CI should fail loudly; with env should boot.</p>
+<hr>
+<h2 id="bug-007">BUG-007</h2>
+<p class="meta"><strong>Title:</strong> ESLint reports 8 errors (quality gate fails)  </p>
+<p class="meta"><strong>Severity:</strong> Medium  </p>
+<p class="meta"><strong>Category:</strong> Code Quality  </p>
+<p class="meta"><strong>Location:</strong>  </p>
+<ul>
+<li><code>app/order/[id]/page.tsx</code>  </li>
+<li><code>components/dashboard/DashboardApp.tsx</code>  </li>
+<li><code>components/shop/LazyImage.tsx</code>  </li>
+<li><code>components/shop/StoreHeader.tsx</code>  </li>
+<li><code>lib/cart.tsx</code>  </li>
+<li><code>lib/ui.tsx</code>  </li>
+<li><code>lib/orders-api.ts</code> (<code>prefer-const</code>)  </li>
+<li>Unused: <code>pickCopy</code>, <code>Area</code> in <code>DashboardApp.tsx</code>  </li>
+</ul>
+<p class="meta"><strong>Problem:</strong> <code>react-hooks/set-state-in-effect</code> and unused vars.  </p>
+<p class="meta"><strong>Impact:</strong> Cannot use lint as a reliable CI gate; noise hides real issues.  </p>
+<p class="meta"><strong>Evidence:</strong> <code>npx eslint .</code> → 8 errors, 2 warnings (executed). Build still passes.  </p>
+<p class="meta"><strong>Proposed Solution:</strong> Refactor hydration patterns (lazy init / <code>useSyncExternalStore</code> for cart theme); remove unused imports; <code>let</code> → <code>const</code>.  </p>
+<p class="meta"><strong>Testing Strategy:</strong> <code>npm run lint</code> exits 0.</p>
+<hr>
+<h2 id="bug-008">BUG-008</h2>
+<p class="meta"><strong>Title:</strong> Public Firestore <code>orders/{id}</code> get allows anyone with an ID to read an order  </p>
+<p class="meta"><strong>Severity:</strong> Medium  </p>
+<p class="meta"><strong>Category:</strong> Security  </p>
+<p class="meta"><strong>Location:</strong> <code>firestore.rules</code> (<code>match /orders/{id}</code> → <code>allow get: if true</code>)  </p>
+<p class="meta"><strong>Problem:</strong> Order documents (name, phone, address) are readable without auth if the ID is known/guessed.  </p>
+<p class="meta"><strong>Impact:</strong> Privacy leak for customers.  </p>
+<p class="meta"><strong>Root Cause:</strong> Thank-you page loads order without auth; rules opened for that UX.  </p>
+<p class="meta"><strong>Proposed Solution:</strong> Short-lived opaque token, or session-only cache without public get; or require a secret query param stored only in <code>sessionStorage</code>.  </p>
+<p class="meta"><strong>Implementation Steps:</strong> Redesign order confirmation access; tighten rules; update <code>loadOrder</code>.  </p>
+<p class="meta"><strong>Testing Strategy:</strong> Unauthenticated get without token denied; with token allowed once.</p>
+<hr>
+<h2 id="bug-009">BUG-009</h2>
+<p class="meta"><strong>Title:</strong> <code>POST /api/errors</code> is publicly writable  </p>
+<p class="meta"><strong>Severity:</strong> Low–Medium  </p>
+<p class="meta"><strong>Category:</strong> Security  </p>
+<p class="meta"><strong>Location:</strong> <code>app/api/errors/route.ts</code>, <code>lib/error-log.ts</code>, <code>firestore.rules</code> <code>errorLogs</code>  </p>
+<p class="meta"><strong>Problem:</strong> Anyone can POST error payloads (rate-limited/schema-checked, but still open).  </p>
+<p class="meta"><strong>Impact:</strong> Log spam, cost, noise in Errors tab.  </p>
+<p class="meta"><strong>Evidence:</strong> Curl POST → <strong>200</strong> <code>{&quot;ok&quot;:true}</code>.  </p>
+<p class="meta"><strong>Proposed Solution:</strong> Bot protection (origin check, CAPTCHA, or signed client), stricter rate limits, drop unknown origins.  </p>
+<p class="meta"><strong>Testing Strategy:</strong> Burst POSTs hit rate limit; cross-origin abuse blocked.</p>
+<hr>
+<h2 id="bug-010">BUG-010</h2>
+<p class="meta"><strong>Title:</strong> Admin user DELETE removes Firestore doc only, not Firebase Auth user  </p>
+<p class="meta"><strong>Severity:</strong> Medium  </p>
+<p class="meta"><strong>Category:</strong> Functional / Security  </p>
+<p class="meta"><strong>Location:</strong> <code>app/api/dashboard/users/route.ts</code>  </p>
+<p class="meta"><strong>Problem:</strong> Removed staff can still authenticate; dashboard UI may still load (see BUG-003).  </p>
+<p class="meta"><strong>Impact:</strong> “Deleted” users are not fully revoked.  </p>
+<p class="meta"><strong>Proposed Solution:</strong> Disable or delete Auth user via Admin SDK when removing admin (owner-only).  </p>
+<p class="meta"><strong>Testing Strategy:</strong> After delete, sign-in fails or is immediately kicked.</p>
+<hr>
+<h2 id="bug-011">BUG-011</h2>
+<p class="meta"><strong>Title:</strong> Home featured section can show “coming soon” during initial load  </p>
+<p class="meta"><strong>Severity:</strong> Low  </p>
+<p class="meta"><strong>Category:</strong> UI  </p>
+<p class="meta"><strong>Location:</strong> <code>app/page.tsx</code> (<code>!featured.length &amp;&amp; !products.length</code>)  </p>
+<p class="meta"><strong>Problem:</strong> Same hydration race as BUG-002.  </p>
+<p class="meta"><strong>Evidence:</strong> First home snapshot showed “هنضيف المنتجات قريبًا” while Firestore has 38 active / 12 featured.  </p>
+<p class="meta"><strong>Proposed Solution:</strong> Gate on <code>ready</code>; show skeleton.  </p>
+<p class="meta"><strong>Testing Strategy:</strong> Hard refresh home on slow 3G; no false empty copy.</p>
+<hr>
+<h2 id="fixed-001-verified-this-audit">FIXED-001 (verified this audit)</h2>
+<p class="meta"><strong>Title:</strong> Dashboard product save failed silently when <code>compareAtPrice</code> was <code>undefined</code>  </p>
+<p class="meta"><strong>Severity was:</strong> High (Functional)  </p>
+<p class="meta"><strong>Location:</strong> <code>lib/commerce-store.ts</code> <code>saveProduct</code> / <code>parseProduct</code>; <code>components/dashboard/DashboardApp.tsx</code> error UI  </p>
+<p class="meta"><strong>Status:</strong> Fixed in commit <code>0ab03aa</code>. Verified live: add product + edit/save with empty compare-at price succeeded; toast “تم حفظ المنتج”; Firestore updated.  </p>
+<p class="meta"><strong>Historical evidence:</strong> <code>errorLogs</code> contained <code>Unsupported field value: undefined (found in field compareAtPrice…)</code>.</p>
+<hr>
+<h2 id="potential-issues-not-fully-reproduced">Potential issues (not fully reproduced)</h2>
+<div class="table-wrap"><table>
+<thead><tr><th>ID</th><th>Note</th></tr></thead>
+<tbody>
+<tr><td>POT-001</td><td>Seed fallback in <code>placeOrder</code> if Firestore product reads empty could price from seed in misconfigured envs</td></tr>
+<tr><td>POT-002</td><td>Dev <code>placeOrder</code> returns order even when Firebase write fails (<code>NODE_ENV !== production</code>) — OK for local, dangerous if mis-set</td></tr>
+<tr><td>POT-003</td><td><code>metadataBase: https://wanas.local</code> may hurt SEO/OpenGraph until real domain set</td></tr>
+<tr><td>POT-004</td><td>Bottom nav can intercept clicks on dashboard “حفظ المنتج” (observed in automation) — mobile UX risk</td></tr>
+<tr><td>POT-005</td><td>Unused <code>next-cloudinary</code> and <code>/api/assets</code> increase bundle/maintenance noise</td></tr>
+</tbody></table></div>
+<hr>
+<h2 id="architectural-concerns-not-single-bugs">Architectural concerns (not single bugs)</h2>
+<ol>
+<li><code>DashboardApp.tsx</code> monolith (~1745 LOC) — hard to test and review.  </li>
+<li>No Admin SDK — server routes share client security model.  </li>
+<li>No automated tests.  </li>
+<li>Rules-only collections (<code>applications</code>, <code>config/site</code>, <code>stats</code>) and <code>public/fleet</code> leftover assets.  </li>
+</ol>
+<hr>
+<h2 id="quick-priority-map">Quick priority map</h2>
+<div class="table-wrap"><table>
+<thead><tr><th>Priority</th><th>IDs</th></tr></thead>
+<tbody>
+<tr><td>P0</td><td>BUG-001, BUG-003, BUG-004</td></tr>
+<tr><td>P1</td><td>BUG-002, BUG-005, BUG-007, BUG-008, BUG-010</td></tr>
+<tr><td>P2</td><td>BUG-006, BUG-009, BUG-011</td></tr>
+<tr><td>P3</td><td>POT-* cleanup, dashboard split, tests</td></tr>
+</tbody></table></div>
+    <p class="footer">Generated from PROJECT_AUDIT markdown · 14 Dec 2026 · Open in any browser</p>
+  </div>
+</body>
+</html>
